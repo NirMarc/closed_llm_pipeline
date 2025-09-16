@@ -1,11 +1,15 @@
 from langchain_google_genai import ChatGoogleGenerativeAI
-from langchain.prompts import ChatPromptTemplate
+from langchain.prompts import ChatPromptTemplate, FewShotChatMessagePromptTemplate
 import os
 import json
 import yaml
 
-def get_llm():
-    return ChatGoogleGenerativeAI(model="gemini-2.5-flash")
+def get_llm(temperature=0.7, model_name="gemini-2.5-flash"):
+    """Initialize LLM with specified parameters"""
+    return ChatGoogleGenerativeAI(
+        model=model_name,
+        temperature=temperature
+    )
 
 PROMPT = {
     "system": """You are a professional linguist and philologist specializing in ancient Sanskrit. You are tasked with extracting verses from a text containing prose and/or verse:
@@ -27,10 +31,77 @@ Only respond with the JSON output, do not include any additional text or explana
     "user": "Text: {text}\n"
 }
 
-PROMPT_TEMPLATE =  ChatPromptTemplate.from_messages([
+PROMPT_ZERO_SHOT =  ChatPromptTemplate.from_messages([
     ("system", PROMPT["system"]),
     ("user", PROMPT["user"])
 ])
+
+# === FEW-SHOT PROMPT ===
+
+# Define your Sanskrit examples - FILL IN YOUR REAL EXAMPLES HERE
+examples = [
+    # Example 1: Text with multiple verses
+    {
+        "input": "ADD_YOUR_SANSKRIT_TEXT_WITH_MIXED_VERSE_AND_PROSE_HERE",
+        "output": '["extracted_verse_1", "extracted_verse_2"]'
+    },
+    # Example 2: Text with single verse
+    {
+        "input": "ADD_ANOTHER_SANSKRIT_TEXT_EXAMPLE_HERE", 
+        "output": '["single_extracted_verse"]'
+    },
+    # Example 3: Text with no verses (pure prose)
+    {
+        "input": "ADD_PURE_PROSE_SANSKRIT_TEXT_HERE",
+        "output": '[]'
+    },
+    # Add more examples as needed - 3-5 examples usually work well
+    # {
+    #     "input": "ANOTHER_EXAMPLE",
+    #     "output": '["verse"]'
+    # }
+]
+
+# Define how each example should be formatted
+example_prompt = ChatPromptTemplate.from_messages([
+    ("human", "{input}"),
+    ("assistant", "{output}")
+])
+
+# Create the few-shot prompt template
+few_shot_prompt = FewShotChatMessagePromptTemplate(
+    example_prompt=example_prompt,
+    examples=examples,
+)
+
+# Create the few-shot version
+PROMPT_FEW_SHOT = ChatPromptTemplate.from_messages([
+    ("system", "The following Sanskrit text-passage may contain a mixture of verse and prose. Please extract only the verse portions, in a list format:"),
+    few_shot_prompt,
+    ("user", "{text}")
+])
+
+# === CONFIGURATION-BASED PROMPT SELECTION ===
+
+def get_prompt(use_few_shot=False):
+    """
+    Get the appropriate prompt template based on configuration.
+    
+    Args:
+        use_few_shot (bool): If True, use few-shot prompting. If False, use simple prompt.
+        
+    Returns:
+        ChatPromptTemplate: The selected prompt template
+    """
+    if use_few_shot:
+        print("Using Few-Shot Prompting approach")
+        return PROMPT_FEW_SHOT
+    else:
+        print("Using zero-shot Prompting approach")
+        return PROMPT_ZERO_SHOT
+
+# Global variable to store config
+_config = {}
 
 LABEL_MAP = {
     "cf0": "PROSE", # "auto" color, usually interpreted as black
@@ -40,7 +111,7 @@ LABEL_MAP = {
     # add more mappings as needed
 }
 
-def set_env_vars(config_path="config.yaml"):
+def set_env_vars(config_path="keys.yaml"):
     """Set OS env variables from a YAML configuration file."""
     if not os.path.exists(config_path):
         raise FileNotFoundError(f"Configuration file {config_path} not found.")
@@ -48,10 +119,26 @@ def set_env_vars(config_path="config.yaml"):
     with open(config_path, "r") as f:
         keys = yaml.safe_load(f)
         for key, value in keys.items():
-            os.environ[key] = value
+            os.environ[key] = str(value)
 
 def read_jsonl(file_path):
+    """Read JSONL file and yield each line as a parsed JSON object"""
     with open(file_path, "r", encoding="utf-8") as f:
         for line in f:
             if line.strip():
                 yield json.loads(line)
+
+def get_config(path="config.yaml"):
+    """Load and return configuration from a YAML file."""
+    if not os.path.exists(path):
+        raise FileNotFoundError(f"Configuration file {path} not found.")
+        
+    with open(path, "r") as f:
+        return yaml.safe_load(f)
+
+def save_results(results, output_file):
+    """Save results to JSONL file"""
+    with open(output_file, 'w', encoding='utf-8') as f:
+        for result in results:
+            json_line = json.dumps(result, ensure_ascii=False)
+            f.write(json_line + '\n')

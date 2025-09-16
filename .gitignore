@@ -1,6 +1,6 @@
 __pycache__/
 0_raw_data/
-1_processed_data/
-2_jsonlified_processed_data/
-3_inference_output/
+1_jsonlified_raw_data/
 keys.yaml
+logs/
+results/
