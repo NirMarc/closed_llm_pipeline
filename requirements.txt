@@ -1,5 +1,5 @@
 # Core scientific computing
-numpy>=2.3.0
+numpy>=2.2.6
 pandas>=2.3.0
 
 # NLP and evaluation
@@ -12,3 +12,13 @@ ipykernel>=6.30.0
 
 # Additional dependencies for IoU and evaluation metrics
 # (these are automatically installed with the above packages)
+
+# LangChain core packages
+langchain
+langchain_community
+langchain-huggingface
+
+# LLM providers (only OpenAI and Google)
+langchain-openai
+google-genai
+langchain-google-genai
