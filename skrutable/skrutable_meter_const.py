@@ -1,0 +1,10 @@
+ALLOW_METHODS_FOR_RETRY = {"GET", "POST"}
+BASE_URL = "https://skrutable.info/"
+TIMEOUT = 15.0
+MAX_RETRIES = 3
+BACKOFF_BASE = 2
+ALLOWED_SCHEMES = ["IAST", "HK", "SLP", "ITRANS", "VH", "WX", "DEV", "BENGALI", "GUJARATI"]
+ALLOWED_VIRAMA_OPTIONS = ["preserve_space", "break_clusters", "combine"]
+ALLOWED_RESPLIT_OPTIONS = ["none", "resplit_lite", "resplit_lite_keep_mid", "resplit_max", "resplit_max_keep_mid"]
+ALLOWED_MELODY_OPTIONS = ["Madhura Godbole", "H.V. Nagaraja Rao", "Shatavadhani Ganesh", "Diwakar Acarya"]
+ALLOWED_SCAN_DETAILS = ["weights", "morae", "gaRas", "alignment"]
