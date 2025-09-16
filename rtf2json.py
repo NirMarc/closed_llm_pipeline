@@ -139,7 +139,8 @@ def build_metadata_and_sample_spans_from_runs(runs):
 
 def rtf_to_jsonl(infile, outfile, start_id=1):
     with open(infile, 'rb') as f:
-        data = f.read()
+        raw_data = f.read()
+    data = process_rtf(raw_data)
     runs, colors = parse_rtf_runs_from_bytes(data)
     metadata, spans, plain = build_metadata_and_sample_spans_from_runs(runs)
 
@@ -169,12 +170,226 @@ def rtf_to_jsonl(infile, outfile, start_id=1):
                 "author": metadata["author"],
                 "source": metadata["source"],
                 "text": sample_text,
-                "ground_truth": gt_clean
+                "ground_truth": filter_valid_gt(gt_clean)
             }
             out.write(json.dumps(obj, ensure_ascii=False) + "\n")
 
-# # Example usage:
-# rtf_to_jsonl(r"0_raw_data\Sample1&2_Day1.rtf", r"1_annotated_data\output.jsonl", 1)
+def filter_valid_gt(gt):
+    # filters gt to only keep verses and incomplete verses with valid text
+    valid_labels = {"VERSE", "INCOMPLETE_VERSE"}
+    acc = []
+    for item in gt:
+        if item[0] in valid_labels:
+            processed_annotation = validate_text(item[1])
+            if processed_annotation is not None:
+                acc.append((item[0], processed_annotation))
+    return acc
+
+def validate_text(text):
+    squeezed = re.sub(r'\n+', '\n', text)
+    stripped = squeezed.strip()
+    if any(char.isalpha() for char in text):
+        return stripped
+
+def process_rtf(rtf_content: str) -> str:
+    """
+    Process RTF content by removing square bracket contents and squeezing newlines.
+    """
+    # rtf_no_brackets = process_rtf_remove_square_bracket_contents(rtf_content)
+    # rtf_squeezed = process_rtf_squeeze_newlines(rtf_no_brackets)
+    rtf_squeezed = rtf_content
+    return rtf_squeezed
+
+import re
+
+_RE_HEX = re.compile(r"\\'[0-9A-Fa-f]{2}")
+_RE_UNICODE = re.compile(r'\\u-?\d+\??')
+_RE_ESCAPED_CHAR = re.compile(r"\\[{}\\]")
+_RE_CTRL = re.compile(r'\\[a-zA-Z]+-?\d*\s?')  # catches control words like \cf5, \par, \b0
+
+def process_rtf_remove_square_bracket_contents(rtf: str) -> str:
+    """
+    Remove visible characters between '[' and ']' in an RTF string,
+    preserving RTF control words and braces. Supports nested brackets.
+
+    - Visible tokens removed include: plain text, escaped chars (\\{ \\} \\\\),
+      hex escapes (\\'hh), unicode escapes (\\uNNN?).
+    - Control words (e.g. \\cf5, \\par, \\b) and braces { } are preserved.
+    - Nested brackets are supported.
+    """
+    rtf = rtf.replace("\r\n", "\n").replace("\r", "\n")
+    out = []
+    i = 0
+    L = len(rtf)
+    bracket_depth = 0
+
+    while i < L:
+        # handle hex-escaped char: \'hh  (visible)
+        m = _RE_HEX.match(rtf, i)
+        if m:
+            token = m.group(0)
+            if bracket_depth == 0:
+                out.append(token)
+            i += len(token)
+            continue
+
+        # unicode escape: \uNNN?
+        m = _RE_UNICODE.match(rtf, i)
+        if m:
+            token = m.group(0)
+            if bracket_depth == 0:
+                out.append(token)
+            i += len(token)
+            continue
+
+        # escaped single chars: \{ \} \\
+        m = _RE_ESCAPED_CHAR.match(rtf, i)
+        if m:
+            token = m.group(0)
+            if bracket_depth == 0:
+                out.append(token)
+            i += len(token)
+            continue
+
+        # control words (formatting) - preserve regardless of bracket depth
+        m = _RE_CTRL.match(rtf, i)
+        if m:
+            token = m.group(0)
+            out.append(token)
+            i += len(token)
+            continue
+
+        ch = rtf[i]
+
+        # braces are structural; keep them
+        if ch == '{' or ch == '}':
+            out.append(ch)
+            i += 1
+            continue
+
+        # bracket markers adjust depth (support nested)
+        if ch == '[':
+            bracket_depth += 1
+            i += 1
+            continue
+        if ch == ']':
+            if bracket_depth > 0:
+                bracket_depth -= 1
+                i += 1
+                continue
+            else:
+                # stray ']' (no opening) - treat as visible
+                out.append(']')
+                i += 1
+                continue
+
+        # newline visible chars - drop if inside brackets
+        if ch == '\n':
+            if bracket_depth == 0:
+                out.append('\n')
+            i += 1
+            continue
+
+        # any other visible character
+        if bracket_depth == 0:
+            out.append(ch)
+        # otherwise skip characters inside brackets
+        i += 1
+
+    return ''.join(out)
+
+def process_rtf_squeeze_newlines(rtf: str) -> str:
+    """
+    Collapse multiple consecutive newlines (\n, \\par, \\line) into one.
+    Formatting tokens (e.g. \\cf5) are preserved but do not prevent collapse.
+    """
+    rtf = rtf.replace("\r\n", "\n").replace("\r", "\n")
+
+    out = []
+    i = 0
+    L = len(rtf)
+    last_emitted_newline = False
+    visible_since_newline = False
+
+    while i < L:
+        ch = rtf[i]
+
+        # hex escape \'hh
+        m = _RE_HEX.match(rtf, i)
+        if m:
+            token = m.group(0)
+            out.append(token)
+            i += len(token)
+            last_emitted_newline = False
+            visible_since_newline = True
+            continue
+
+        # unicode \uN?
+        m = _RE_UNICODE.match(rtf, i)
+        if m:
+            token = m.group(0)
+            out.append(token)
+            i += len(token)
+            last_emitted_newline = False
+            visible_since_newline = True
+            continue
+
+        # escaped single chars
+        m = _RE_ESCAPED_CHAR.match(rtf, i)
+        if m:
+            token = m.group(0)
+            out.append(token)
+            i += len(token)
+            last_emitted_newline = False
+            visible_since_newline = True
+            continue
+
+        # control word
+        m = _RE_CTRL.match(rtf, i)
+        if m:
+            token = m.group(0)
+            ctrl = m.group(1)
+            if ctrl in ("par", "line"):  # newline-like
+                if not last_emitted_newline:
+                    out.append(token)
+                    last_emitted_newline = True
+                    visible_since_newline = False
+                else:
+                    if visible_since_newline:
+                        out.append(token)
+                        last_emitted_newline = True
+                        visible_since_newline = False
+                    # else collapse (skip)
+            else:
+                out.append(token)
+            i += len(token)
+            continue
+
+        # braces { }
+        if ch in "{}":
+            out.append(ch)
+            i += 1
+            continue
+
+        # raw newline
+        if ch == "\n":
+            if last_emitted_newline and not visible_since_newline:
+                i += 1
+                continue
+            out.append("\n")
+            last_emitted_newline = True
+            visible_since_newline = False
+            i += 1
+            continue
+
+        # visible char
+        out.append(ch)
+        last_emitted_newline = False
+        visible_since_newline = True
+        i += 1
+
+    return "".join(out)
+
 
 import os
 import glob

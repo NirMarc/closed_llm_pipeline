@@ -7,16 +7,36 @@ import yaml
 def get_llm():
     return ChatGoogleGenerativeAI(model="gemini-2.5-flash")
 
-PROMPT = ChatPromptTemplate.from_messages([
-    ("system", "The following Sanskrit text-passage may contain a mixture of verse and prose. Please extract only the verse portions, in a list format: [\n"),
-    ("human", "{text}")
+PROMPT = {
+    "system": """You are a professional linguist and philologist specializing in ancient Sanskrit. You are tasked with extracting verses from a text containing prose and/or verse:
+Your task is to analyze a given text written in Sanskrit and extract any VERSE or INCOMPLETE_VERSE it contains.
+Definitions:
+A VERSE: a short passage/stanza of poetry, typically consisting of multiple lines with a specific meter and rhyme scheme. In Sanskrit, verses often follow traditional metrical patterns such as shloka, anuṣṭubh, etc.
+An INCOMPLETE_VERSE: a passage that appears to be part of a verse (but not all of it).
+Annotation Guideline:
+- A sample might have 0, 1 or even multiple verses.
+- Think carefully about cultural and topical relevance in ancient Sanskrit.
+- If detected, write the verse exactly as it appears in the sentence, without any changes. Only answer in JSON.
+Return your output as a JSON with "prediction" key. The value is a list of lists. Each each with:
+- LABEL: "VERSE" or "INCOMPLETE_VERSE"
+- SPAN: the exact text span that contains the verse (minimal required span)
+Example for an output: [["INCOMPLETE_VERSE", "bhadro mando mṛgaśceti vijñeyās trividhā gajaḥ"]]
+If no verses are found, return an empty list under the "prediction" key.
+Only respond with the JSON output, do not include any additional text or explanations.
+""",
+    "user": "Text: {text}\n"
+}
+
+PROMPT_TEMPLATE =  ChatPromptTemplate.from_messages([
+    ("system", PROMPT["system"]),
+    ("user", PROMPT["user"])
 ])
 
 LABEL_MAP = {
     "cf0": "PROSE", # "auto" color, usually interpreted as black
     "rgb(0,0,0)": "PROSE",
-    "rgb(253,128,8)": "VERSE",
-    "rgb(251,2,7)": "INCOMPLETE_VERSE",
+    "rgb(253,128,8)": "INCOMPLETE_VERSE", # orange
+    "rgb(251,2,7)": "VERSE", # red
     # add more mappings as needed
 }
 
