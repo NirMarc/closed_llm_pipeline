@@ -1,8 +1,8 @@
 #!/usr/bin/env python3
 # rtf2json.py  -- robust RTF -> JSONL (preserves color runs)
 
+import utils
 import re, json, argparse
-import labels
 
 def parse_rtf_runs_from_bytes(data_bytes):
     s = data_bytes.decode('latin-1')
@@ -162,7 +162,7 @@ def rtf_to_jsonl(infile, outfile, start_id=1):
                     sample_text_parts.append(slice_text)
                     gt.append((color, slice_text))
             sample_text = ''.join(sample_text_parts).strip()
-            gt_clean = [(labels.LABEL_MAP.get(c, c), t.strip()) for c, t in gt if t.strip()]
+            gt_clean = [(utils.LABEL_MAP.get(c, c), t.strip()) for c, t in gt if t.strip()]
             obj = {
                 "id": sid,
                 "title": metadata["title"],
