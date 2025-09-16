@@ -3,6 +3,7 @@ import warnings
 import yaml
 import random
 from pathlib import Path
+from eval_tools.production_windowdiff import evaluate_verse_extraction_windowdiff
 
 # Suppress Google Cloud warnings  
 os.environ["GRPC_VERBOSITY"] = "ERROR"
@@ -31,6 +32,8 @@ def main():
     except:
         print("⚠️ No keys.yaml found, assuming API keys are set")
     
+    scores = [] # To store evaluation scores
+
     # Load configuration
     config = load_config()
     
@@ -103,14 +106,21 @@ def main():
             result = response.content if hasattr(response, 'content') else str(response)
             
             print(f"🔍 Usage metadata:\n{response.usage_metadata}")
+
+            # Evaluate using WindowDiff
+            predictions = result["prediction"] if "prediction" in result else []
+            cur_score = evaluate_verse_extraction_windowdiff(predictions=predictions, ground_truth=ground_truth, source_text=input_text, window_size=3)
+            scores.append(cur_score) # Store score
             results.append({
                 'sample_id': i+1,
                 'input_text': input_text,
                 'result': result,
-                'approach': 'few-shot' if use_few_shot else 'simple'
+                'approach': 'few-shot' if use_few_shot else 'simple',
+                'window_diff_score': cur_score if cur_score is not None else 0.0
             })
-            
+
             print(f"✅ Sample {i+1} processed successfully")
+            print(f"🎯 WindowDiff Score: {cur_score:.4f}")
             print(f"📊 Result: {result}")
             print(f"📝 Ground Truth: {ground_truth}")
             
@@ -121,7 +131,8 @@ def main():
                 'input_text': input_text,
                 'result': None,
                 'error': str(e),
-                'approach': 'few-shot' if use_few_shot else 'simple'
+                'approach': 'few-shot' if use_few_shot else 'simple',
+                'window_diff_score': None
             })
         
         print("-" * 30)
@@ -136,9 +147,13 @@ def main():
         print(f"❌ Error saving results: {e}")
     
     # Summary
-    successful = len([r for r in results if 'error' not in r])
-    print("=" * 50)
+    successful = len([r for r in results if 'error' not in r])    print("=" * 50)
     print("📈 SUMMARY")
+    if scores:
+        avg_score = sum(scores) / len(scores)
+        print(f"🎯 Average WindowDiff Score: {avg_score:.4f}")
+    else:
+        print("🎯 No scores to report")
     print(f"✅ Successful: {successful}/{len(results)}")
     print(f"❌ Failed: {len(results) - successful}/{len(results)}")
     print("=" * 50)
