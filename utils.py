@@ -41,24 +41,9 @@ PROMPT_ZERO_SHOT =  ChatPromptTemplate.from_messages([
 examples = [
     # Example 1: Text with multiple verses
     {
-        "input": "ADD_YOUR_SANSKRIT_TEXT_WITH_MIXED_VERSE_AND_PROSE_HERE",
-        "output": '{"prediction": [["VERSE", "extracted_verse_1"], ["INCOMPLETE_VERSE", "extracted_verse_2"]]}'
+        "input": "latāpratānodgrathitaiḥ sa keśair adhijyadhanvā vicacāra dāvam |\nrakṣāpadeśān munihomadhenor vanyān vineṣyann iva duṣṭasattvān\n || 8 ||\n\n\nlate\nti | latānāṃ kṛṣṇalatānāṃ vistāreṇa \nudgrathitaiḥ\n \nkeśaiḥ\n upalakṣitaḥ. itthaṃbhūte tṛtīyā iti gopālajātiḥ | adhirūḍhā jyā yasya tat | “prādibhyo dhātujasya” iti samāsaḥ | adhijyaṃ dhanuḥ yasya saḥ \nadhijyadhanvā\n, “dhanuṣaś ca” ity anaṅ  | “dhanuścāpau dhanvaśarāsanakodaṇḍa” “kālādhvanoḥ” ity am | \nmunihomadhenoḥ\n \nrakṣāpadeśād\n rakṣaṇavyājād \nvanyān\n vane bhavān \nduṣṭasattvān\n duṣṭān jantūn vyāghrādīn “dravyāsu vyavasāyeṣu sattvam astrī tu jantuṣu” \nvineṣyan\n śikṣāpayiṣyan \niva\n \ndāvaṃ\n vanaṃ \nvicacāra\n | “vane ca vanavahnau ca dāvo dava iṣyate” –iti śāśvataḥ, vane cacārety arthaḥ | “kāladeśādhvagantavyāḥ karmasaṃjñā hy akarmaṇām” iti dāvasya karmatvam || 8 ||",
+        "output": '{"prediction": [["VERSE", "latāpratānodgrathitaiḥ sa keśair adhijyadhanvā vicacāra dāvam |\nrakṣāpadeśān munihomadhenor vanyān vineṣyann iva duṣṭasattvān\n ||"], ["INCOMPLETE_VERSE", "dhanuścāpau dhanvaśarāsanakodaṇḍa"], ["INCOMPLETE_VERSE", "dravyāsu vyavasāyeṣu sattvam astrī tu jantuṣu"],["INCOMPLETE_VERSE", "kāladeśādhvagantavyāḥ karmasaṃjñā hy akarmaṇām"]]}'
     },
-    # Example 2: Text with single verse
-    {
-        "input": "ADD_ANOTHER_SANSKRIT_TEXT_EXAMPLE_HERE", 
-        "output": '{"prediction": [["VERSE", "single_extracted_verse"]]}'
-    },
-    # Example 3: Text with no verses (pure prose)
-    {
-        "input": "ADD_PURE_PROSE_SANSKRIT_TEXT_HERE",
-        "output": '{"prediction": []}'
-    },
-    # Add more examples as needed - 3-5 examples usually work well
-    # {
-    #     "input": "ANOTHER_EXAMPLE",
-    #     "output": '{"prediction": [["VERSE", "verse"]]}'
-    # }
 ]
 
 # Define how each example should be formatted

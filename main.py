@@ -80,6 +80,7 @@ def main():
     use_few_shot = config.get('few_shot', True)
     prompt = utils.get_prompt(use_few_shot=use_few_shot)
     
+    print(f'prompt:\nprompt={prompt}')
     # Create chain
     chain = prompt | llm
     
@@ -89,6 +90,7 @@ def main():
     results = []
     for i, sample in enumerate(samples):
         input_text = sample.get("text", "")
+        ground_truth = sample.get("ground_truth", [])
         if not input_text:
             print(f"⚠️  Skipping sample {i+1}: No text found")
             continue
@@ -100,6 +102,7 @@ def main():
             response = chain.invoke({"text": input_text})
             result = response.content if hasattr(response, 'content') else str(response)
             
+            print(f"🔍 Usage metadata:\n{response.usage_metadata}")
             results.append({
                 'sample_id': i+1,
                 'input_text': input_text,
@@ -109,6 +112,7 @@ def main():
             
             print(f"✅ Sample {i+1} processed successfully")
             print(f"📊 Result: {result}")
+            print(f"📝 Ground Truth: {ground_truth}")
             
         except Exception as e:
             print(f"❌ Error processing sample {i+1}: {e}")
