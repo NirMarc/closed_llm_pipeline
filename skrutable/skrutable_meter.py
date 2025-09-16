@@ -299,6 +299,7 @@ class SkrutableMeter:
             "analysis_details": {},
             "error": error_msg
         }
+    
     # TODO: place holder - needs to be implomented
     def _is_verse(self, verse_text: str) -> bool:
         """Check if verse has a recognized meter."""
