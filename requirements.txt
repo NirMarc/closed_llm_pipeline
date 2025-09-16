@@ -13,6 +13,8 @@ ipykernel>=6.30.0
 # Additional dependencies for IoU and evaluation metrics
 # (these are automatically installed with the above packages)
 
+pyyaml>=6.0
+
 # LangChain core packages
 langchain
 langchain_community
@@ -22,3 +24,4 @@ langchain-huggingface
 langchain-openai
 google-genai
 langchain-google-genai
+
