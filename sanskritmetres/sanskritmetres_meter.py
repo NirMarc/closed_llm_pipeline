@@ -88,6 +88,8 @@ class SanskritMetresMeter:
         """
         if not input_verse or not input_verse.strip():
             return self._error_response("Input verse cannot be empty")
+        if not self._is_verse(input_verse):
+            return self._error_response("Input text is not a verse")
 
         form_data = {"input_verse": input_verse.strip()}
         response = self.client.api_request(method="POST", url=self.base_url, data=form_data)
@@ -269,6 +271,11 @@ class SanskritMetresMeter:
             "raw_html": "",
             "error": error_msg
         }
+
+    # TODO: placeholder - needs to be implemented
+    def _is_verse(self, verse_text: str) -> bool:
+        """Check if verse has a recognized meter."""
+        return True
 
 if __name__ == "__main__":
     TEST_VERSE = "sa taiḥ pṛṣṭas tathā samyag amitaujā mahātmabhiḥ |\npratyuvācārcya tān sarvān maharṣīñ chrūyatām iti"
