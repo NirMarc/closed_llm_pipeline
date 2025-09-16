@@ -4,8 +4,12 @@ import os
 import json
 import yaml
 
-def get_llm():
-    return ChatGoogleGenerativeAI(model="gemini-2.5-flash")
+def get_llm(temperature=0.7, model_name="gemini-2.5-flash"):
+    """Initialize LLM with specified parameters"""
+    return ChatGoogleGenerativeAI(
+        model=model_name,
+        temperature=temperature
+    )
 
 # === ORIGINAL SIMPLE PROMPT ===
 PROMPT_SIMPLE = ChatPromptTemplate.from_messages([
@@ -80,29 +84,6 @@ def get_prompt(use_few_shot=False):
 # Global variable to store config
 _config = {}
 
-# def set_env_vars(config_path="config.yaml"):
-#     """Set OS env variables from a YAML configuration file and store config globally."""
-#     global _config
-    
-#     if not os.path.exists(config_path):
-#         raise FileNotFoundError(f"Configuration file {config_path} not found.")
-        
-#     with open(config_path, "r") as f:
-#         _config = yaml.safe_load(f)
-        
-#         # Set environment variables for API keys
-#         for key, value in _config.items():
-#             if isinstance(value, str):  # Only set string values as env vars (skip booleans, etc.)
-#                 os.environ[key] = value
-
-
-
-# def read_jsonl(file_path):
-#     with open(file_path, "r", encoding="utf-8") as f:
-#         for line in f:
-#             if line.strip():
-#                 yield json.loads(line)
-
 LABEL_MAP = {
     "cf0": "PROSE", # "auto" color, usually interpreted as black
     "rgb(0,0,0)": "PROSE",
@@ -111,7 +92,7 @@ LABEL_MAP = {
     # add more mappings as needed
 }
 
-def set_env_vars(config_path="config.yaml"):
+def set_env_vars(config_path="keys.yaml"):
     """Set OS env variables from a YAML configuration file."""
     if not os.path.exists(config_path):
         raise FileNotFoundError(f"Configuration file {config_path} not found.")
@@ -119,11 +100,26 @@ def set_env_vars(config_path="config.yaml"):
     with open(config_path, "r") as f:
         keys = yaml.safe_load(f)
         for key, value in keys.items():
-            os.environ[key] = value
+            os.environ[key] = str(value)
 
 def read_jsonl(file_path):
+    """Read JSONL file and yield each line as a parsed JSON object"""
     with open(file_path, "r", encoding="utf-8") as f:
         for line in f:
             if line.strip():
                 yield json.loads(line)
 
+def get_config(path="config.yaml"):
+    """Load and return configuration from a YAML file."""
+    if not os.path.exists(path):
+        raise FileNotFoundError(f"Configuration file {path} not found.")
+        
+    with open(path, "r") as f:
+        return yaml.safe_load(f)
+
+def save_results(results, output_file):
+    """Save results to JSONL file"""
+    with open(output_file, 'w', encoding='utf-8') as f:
+        for result in results:
+            json_line = json.dumps(result, ensure_ascii=False)
+            f.write(json_line + '\n')
