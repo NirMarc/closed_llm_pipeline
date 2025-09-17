@@ -68,7 +68,7 @@ def main():
         return
     
     # Load samples
-    data_dir = Path(data_dir)  # Ensure data_dir is a Path object for easier manipulation
+    data_dir = Path(os.path.join(data_dir, "1_jsonlified"))  # Ensure data_dir is a Path object for easier manipulation
 
     samples = []
     try:
@@ -111,7 +111,11 @@ def main():
         try:
             response = chain.invoke({"text": input_text})
             response_content = response.content if hasattr(response, 'content') else str(response)
-            result = json.loads(response_content)
+            cleaned_response = response.content.strip('`').replace('json\n', '')
+            try:
+                result = json.loads(cleaned_response)
+            except json.JSONDecodeError:
+                raise ValueError(f"Invalid JSON response: {cleaned_response}")
 
             print(f"🔍 Usage metadata:\n{response.usage_metadata}")
 
@@ -150,12 +154,15 @@ def main():
     # Save results
     try:
         approach_name = "few_shot" if use_few_shot else "simple"
-        os.makedirs(r"P:\hackathon_verse_extraction\results", exist_ok=True)
-        output_file = fr"P:\hackathon_verse_extraction\results\results_{approach_name}_{len(results)}_samples.jsonl"
+        results_dir = os.path.join(data_dir, "results")
+        os.makedirs(results_dir, exist_ok=True)
+        output_filename = f"results_{approach_name}_{len(results)}_samples.jsonl"
+        output_file = os.path.join(results_dir, output_filename)
         utils.save_results(results, output_file)
         print(f"💾 Results saved to: {output_file}")
     except Exception as e:
         print(f"❌ Error saving results: {e}")
+        print(traceback.format_exc())
     
     # Summary
     successful = len([r for r in results if 'error' not in r])
