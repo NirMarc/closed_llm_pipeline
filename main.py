@@ -4,6 +4,8 @@ import yaml
 import random
 from pathlib import Path
 from eval_tools.production_windowdiff import evaluate_verse_extraction_windowdiff
+# from pydantic import BaseModel, Field
+
 
 # Suppress Google Cloud warnings  
 os.environ["GRPC_VERBOSITY"] = "ERROR"
@@ -60,6 +62,7 @@ def main():
             temperature=config.get('temperature', 0.3),
             model_name=config.get('model_name', "gemini-2.5-flash")
         )
+
         print(f"✅ LLM initialized: {config.get('model_name', 'gemini-2.5-flash')}")
     except Exception as e:
         print(f"❌ Error initializing LLM: {e}")
@@ -103,11 +106,13 @@ def main():
         
         try:
             response = chain.invoke({"text": input_text})
-            result = response.content if hasattr(response, 'content') else str(response)
+            result_string = response.content if hasattr(response, 'content') else str(response)
             
+            result = utils.parse_result_to_dict(result_string)  # Convert to dict
             print(f"🔍 Usage metadata:\n{response.usage_metadata}")
 
             # Evaluate using WindowDiff
+            print(f'type of result: {type(result)}')
             predictions = result["prediction"] if "prediction" in result else []
             cur_score = evaluate_verse_extraction_windowdiff(predictions=predictions, ground_truth=ground_truth, source_text=input_text, window_size=3)
             scores.append(cur_score) # Store score
@@ -147,7 +152,8 @@ def main():
         print(f"❌ Error saving results: {e}")
     
     # Summary
-    successful = len([r for r in results if 'error' not in r])    print("=" * 50)
+    successful = len([r for r in results if 'error' not in r])   
+    print("=" * 50)
     print("📈 SUMMARY")
     if scores:
         avg_score = sum(scores) / len(scores)

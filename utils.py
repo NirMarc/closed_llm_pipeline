@@ -3,6 +3,8 @@ from langchain.prompts import ChatPromptTemplate, FewShotChatMessagePromptTempla
 import os
 import json
 import yaml
+from langchain_core.output_parsers import JsonOutputParser
+import json
 
 def get_llm(temperature=0.7, model_name="gemini-2.5-flash"):
     """Initialize LLM with specified parameters"""
@@ -126,3 +128,26 @@ def save_results(results, output_file):
         for result in results:
             json_line = json.dumps(result, ensure_ascii=False)
             f.write(json_line + '\n')
+
+
+def parse_result_to_dict(result_string: str) -> dict:
+    """Parse result string to dictionary using JsonOutputParser"""
+    parser = JsonOutputParser()
+    
+    try:
+        # Remove code block markers if present
+        if result_string.startswith('```json'):
+            result_string = result_string.replace('```json\n', '').replace('\n```', '')
+        
+        # Parse using LangChain's parser
+        parsed = parser.parse(result_string)
+        return parsed
+        
+    except Exception as e:
+        print(f"❌ Failed to parse with JsonOutputParser: {e}")
+        # Fallback to standard json.loads
+        try:
+            return json.loads(result_string)
+        except json.JSONDecodeError as je:
+            print(f"❌ Failed to parse JSON: {je}")
+            return {"prediction": [], "error": "Failed to parse JSON"}
