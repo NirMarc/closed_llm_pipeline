@@ -57,14 +57,14 @@ def main():
         return
     
     # Load samples
-    data_dir = Path(os.path.join(data_dir, "1_jsonlified"))  # Ensure data_dir is a Path object for easier manipulation
+    json_dir = Path(os.path.join(data_dir, "1_jsonlified"))  # Ensure data_dir is a Path object for easier manipulation
 
     samples = []
     try:
         # Iterate over all .jsonl files in the directory
-        for file in data_dir.glob('*.jsonl'):
+        for file in json_dir.glob('*.jsonl'):
             samples.extend(utils.read_jsonl(file))
-            print(f"✅ Loaded {len(samples)} samples from {len(list(data_dir.glob('*.jsonl')))} files in {data_dir}")
+            print(f"✅ Loaded {len(samples)} samples from {len(list(json_dir.glob('*.jsonl')))} files in {json_dir}")
     except Exception as e:
         print(f"❌ Error loading data: {e}")
         return
