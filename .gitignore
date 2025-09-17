@@ -1,6 +1,5 @@
 __pycache__/
-0_raw_data/
-1_jsonlified_raw_data/
+0_raw_processed/
 keys.yaml
 logs/
 results/

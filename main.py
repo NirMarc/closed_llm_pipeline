@@ -3,15 +3,17 @@ import warnings
 import yaml
 import random
 from pathlib import Path
+import traceback
 from eval_tools.production_windowdiff import evaluate_verse_extraction_windowdiff
+import utils
+from pathlib import Path
+import json
+
 
 # Suppress Google Cloud warnings  
 os.environ["GRPC_VERBOSITY"] = "ERROR"
 os.environ["GLOG_minloglevel"] = "2"
 warnings.filterwarnings("ignore", category=UserWarning, module="google.*")
-
-import utils
-from pathlib import Path
 
 def load_config(config_path="config.yaml"):
     """Load configuration from YAML file"""
@@ -49,9 +51,9 @@ def main():
     print("=" * 50)
     
     # Check if data file exists
-    data_path = config.get('data_path', '')
-    if not data_path or not Path(data_path).exists():
-        print(f"❌ Error: Data file not found: {data_path}")
+    data_dir = config.get('data_dir', '')
+    if not data_dir or not Path(data_dir).exists():
+        print(f"❌ Error: Data dir not found: {data_dir}")
         return
     
     # Initialize the LLM with config
@@ -66,9 +68,14 @@ def main():
         return
     
     # Load samples
+    data_dir = Path(data_dir)  # Ensure data_dir is a Path object for easier manipulation
+
+    samples = []
     try:
-        samples = list(utils.read_jsonl(data_path))
-        print(f"✅ Loaded {len(samples)} samples from {data_path}")
+        # Iterate over all .jsonl files in the directory
+        for file in data_dir.glob('*.jsonl'):
+            samples.extend(utils.read_jsonl(file))
+            print(f"✅ Loaded {len(samples)} samples from {len(list(data_dir.glob('*.jsonl')))} files in {data_dir}")
     except Exception as e:
         print(f"❌ Error loading data: {e}")
         return
@@ -103,11 +110,13 @@ def main():
         
         try:
             response = chain.invoke({"text": input_text})
-            result = response.content if hasattr(response, 'content') else str(response)
-            
+            response_content = response.content if hasattr(response, 'content') else str(response)
+            result = json.loads(response_content)
+
             print(f"🔍 Usage metadata:\n{response.usage_metadata}")
 
             # Evaluate using WindowDiff
+
             predictions = result["prediction"] if "prediction" in result else []
             cur_score = evaluate_verse_extraction_windowdiff(predictions=predictions, ground_truth=ground_truth, source_text=input_text, window_size=3)
             scores.append(cur_score) # Store score
@@ -126,6 +135,7 @@ def main():
             
         except Exception as e:
             print(f"❌ Error processing sample {i+1}: {e}")
+            print(traceback.format_exc())
             results.append({
                 'sample_id': i+1,
                 'input_text': input_text,
@@ -140,15 +150,16 @@ def main():
     # Save results
     try:
         approach_name = "few_shot" if use_few_shot else "simple"
-        os.makedirs("results", exist_ok=True)
-        output_file = f"results/results_{approach_name}_{len(results)}_samples.jsonl"
+        os.makedirs(r"P:\hackathon_verse_extraction\results", exist_ok=True)
+        output_file = fr"P:\hackathon_verse_extraction\results\results_{approach_name}_{len(results)}_samples.jsonl"
         utils.save_results(results, output_file)
         print(f"💾 Results saved to: {output_file}")
     except Exception as e:
         print(f"❌ Error saving results: {e}")
     
     # Summary
-    successful = len([r for r in results if 'error' not in r])    print("=" * 50)
+    successful = len([r for r in results if 'error' not in r])
+    print("=" * 50)
     print("📈 SUMMARY")
     if scores:
         avg_score = sum(scores) / len(scores)

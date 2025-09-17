@@ -1,6 +1,8 @@
 #!/usr/bin/env python3
 # rtf2json.py  -- robust RTF -> JSONL (preserves color runs)
 
+import os
+import glob
 import utils
 import re, json, argparse
 import traceback
@@ -140,7 +142,7 @@ def build_metadata_and_sample_spans_from_runs(runs):
 def rtf_to_jsonl(infile, outfile, start_id=1):
     with open(infile, 'rb') as f:
         raw_data = f.read()
-    data = process_rtf(raw_data.decode('cp1252'))
+    data = process_rtf(infile, raw_data.decode('cp1252'))
     runs, colors = parse_rtf_runs(data)
     metadata, spans, plain = build_metadata_and_sample_spans_from_runs(runs)
 
@@ -191,20 +193,31 @@ def validate_text(text):
     if any(char.isalpha() for char in text):
         return stripped
 
-def process_rtf(rtf_content: str) -> str:
+def process_rtf(infile, rtf_content: str) -> str:
     """
     Process RTF content by removing square bracket contents and squeezing newlines.
     """
     rtf_no_brackets = process_rtf_remove_square_bracket_contents(rtf_content)
-    rtf_squeezed = process_rtf_squeeze_newlines(rtf_no_brackets)
-    # rtf_squeezed = rtf_content
-    # rtf_squeezed = process_rtf_squeeze_newlines(rtf_content)
-    return rtf_squeezed
+
+    ## save intermediate processed RTF for inspection
+    file_name = os.path.splitext(os.path.basename(infile))[0]
+    folder_name = os.path.basename(os.path.dirname(infile)) + '_processed'
+    os.makedirs(folder_name, exist_ok=True)
+    processed_file = os.path.join(folder_name, f"{file_name}_processed.rtf")
+    with open(processed_file, 'w', encoding='utf-8') as f:
+        f.write(rtf_no_brackets)
+    return rtf_no_brackets
+
+_PUNCTUATION_CHARS = ['.', ',', '!', ';', ':', '"', "'", '“', '”']
+def process_rtf_remove_punctuation(rtf_content: str) -> str:
+    return ''.join(ch for ch in rtf_content if ch not in _PUNCTUATION_CHARS)
+    
 
 _RE_HEX = re.compile(r"\\'[0-9A-Fa-f]{2}")
 _RE_UNICODE = re.compile(r'\\u-?\d+\??')
 _RE_ESCAPED_CHAR = re.compile(r"\\[{}\\~_\-:.]")
 _RE_CTRL = re.compile(r'\\([a-zA-Z]+-?\d*)\s?')  # catches control words like \cf5, \par, \b0
+_DASH_CHARS = ('-', '\u2010', '\u2011', '\u2012', '\u2013', '\u2014', '\u2212')
 
 def find_matching_bracket(s: str, start: int) -> int:
     """Return index of the matching ']' for a '[' at start-1, or -1 if none found.
@@ -278,12 +291,14 @@ def process_rtf_remove_square_bracket_contents(rtf: str) -> str:
             if match_index == -1:
                 # unmatched '[' -> remove only that bracket char
                 # also remove preceding '-' if it was already output
-                if out and out[-1] == '-':
+                if out and out[-1] in _DASH_CHARS:
                     out.pop()
                 i += 1
                 continue
             else:
                 # matched -> parse the inside and preserve only control words and braces
+                if out and out[-1] in _DASH_CHARS:
+                    out.pop()
                 j = i + 1
                 while j < match_index:
                     m = _RE_HEX.match(rtf, j)
@@ -322,101 +337,6 @@ def process_rtf_remove_square_bracket_contents(rtf: str) -> str:
 
     return ''.join(out)
 
-def process_rtf_squeeze_newlines(rtf: str) -> str:
-    """
-    Collapse multiple consecutive newlines (\n, \\par, \\line) into one.
-    Formatting tokens (e.g. \\cf5) are preserved but do not prevent collapse.
-    """
-    rtf = rtf.replace("\r\n", "\n").replace("\r", "\n")
-
-    out = []
-    i = 0
-    L = len(rtf)
-    last_emitted_newline = False
-    visible_since_newline = False
-
-    while i < L:
-        ch = rtf[i]
-
-        # hex escape \'hh
-        m = _RE_HEX.match(rtf, i)
-        if m:
-            token = m.group(0)
-            out.append(token)
-            i += len(token)
-            last_emitted_newline = False
-            visible_since_newline = True
-            continue
-
-        # unicode \uN?
-        m = _RE_UNICODE.match(rtf, i)
-        if m:
-            token = m.group(0)
-            out.append(token)
-            i += len(token)
-            last_emitted_newline = False
-            visible_since_newline = True
-            continue
-
-        # escaped single chars
-        m = _RE_ESCAPED_CHAR.match(rtf, i)
-        if m:
-            token = m.group(0)
-            out.append(token)
-            i += len(token)
-            last_emitted_newline = False
-            visible_since_newline = True
-            continue
-
-        # control word
-        m = _RE_CTRL.match(rtf, i)
-        if m:
-            token = m.group(0)
-            ctrl = m.group(1)
-            if ctrl in ("par", "line"):  # newline-like
-                if not last_emitted_newline:
-                    out.append(token)
-                    last_emitted_newline = True
-                    visible_since_newline = False
-                else:
-                    if visible_since_newline:
-                        out.append(token)
-                        last_emitted_newline = True
-                        visible_since_newline = False
-                    # else collapse (skip)
-            else:
-                out.append(token)
-            i += len(token)
-            continue
-
-        # braces { }
-        if ch in "{}":
-            out.append(ch)
-            i += 1
-            continue
-
-        # raw newline
-        if ch == "\n":
-            if last_emitted_newline and not visible_since_newline:
-                i += 1
-                continue
-            out.append("\n")
-            last_emitted_newline = True
-            visible_since_newline = False
-            i += 1
-            continue
-
-        # visible char
-        out.append(ch)
-        last_emitted_newline = False
-        visible_since_newline = True
-        i += 1
-
-    return "".join(out)
-
-
-import os
-import glob
 
 def rtf_dir_to_jsonl_dir(input_dir, output_dir):
     """
@@ -466,4 +386,4 @@ def rtf_dir_to_jsonl_dir(input_dir, output_dir):
             continue
 
 # Example usage:
-rtf_dir_to_jsonl_dir(r"0_raw_data", r"1_jsonlified_raw_data")
+rtf_dir_to_jsonl_dir(r"P:\hackathon_verse_extraction\0_raw", r"P:\hackathon_verse_extraction\1_jsonlified")
