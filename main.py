@@ -15,17 +15,6 @@ os.environ["GRPC_VERBOSITY"] = "ERROR"
 os.environ["GLOG_minloglevel"] = "2"
 warnings.filterwarnings("ignore", category=UserWarning, module="google.*")
 
-def load_config(config_path="config.yaml"):
-    """Load configuration from YAML file"""
-    try:
-        with open(config_path, 'r', encoding='utf-8') as f:
-            config = yaml.safe_load(f)
-        return config
-    except yaml.YAMLError as e:
-        print(f"Error parsing config file: {e}")
-        return {}
-
-
 def main():
     # Load API keys first
     try:
@@ -37,7 +26,7 @@ def main():
     scores = [] # To store evaluation scores
 
     # Load configuration
-    config = load_config()
+    config = utils.load_config()
     
     # Set random seed for reproducibility
     random.seed(config.get('seed', 42))

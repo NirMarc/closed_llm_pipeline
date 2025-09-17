@@ -386,4 +386,6 @@ def rtf_dir_to_jsonl_dir(input_dir, output_dir):
             continue
 
 # Example usage:
-rtf_dir_to_jsonl_dir(r"P:\hackathon_verse_extraction\0_raw", r"P:\hackathon_verse_extraction\1_jsonlified")
+config = utils.load_config("config.yaml")
+data_dir = config.get("data_dir", ".")
+rtf_dir_to_jsonl_dir(os.path.join(data_dir, "0_raw"), os.path.join(data_dir, "1_jsonlified"))

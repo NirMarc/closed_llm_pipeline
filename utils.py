@@ -126,3 +126,13 @@ def save_results(results, output_file):
         for result in results:
             json_line = json.dumps(result, ensure_ascii=False)
             f.write(json_line + '\n')
+
+def load_config(config_path="config.yaml"):
+    """Load configuration from YAML file"""
+    try:
+        with open(config_path, 'r', encoding='utf-8') as f:
+            config = yaml.safe_load(f)
+        return config
+    except yaml.YAMLError as e:
+        print(f"Error parsing config file: {e}")
+        return {}
