@@ -3,12 +3,12 @@
 
 import utils
 import re, json, argparse
+import traceback
 
-def parse_rtf_runs_from_bytes(data_bytes):
-    s = data_bytes.decode('latin-1')
+def parse_rtf_runs(data):
     # parse color table
     colors = {}
-    m = re.search(r'\{\\colortbl([^}]*)\}', s, re.S)
+    m = re.search(r'\{\\colortbl([^}]*)\}', data, re.S)
     if m:
         tbl = m.group(1)
         entries = tbl.split(';')
@@ -22,24 +22,24 @@ def parse_rtf_runs_from_bytes(data_bytes):
     runs = []
     curr_color = "default"
     buf = []
-    i = 0; L = len(s)
+    i = 0; L = len(data)
     while i < L:
-        ch = s[i]
+        ch = data[i]
         if ch == '{':
             i += 1; continue
         if ch == '}':
             i += 1; continue
         if ch == '\\':
             # hex escape
-            if i+1 < L and s[i+1] == "'":
-                hexstr = s[i+2:i+4]
+            if i+1 < L and data[i+1] == "'":
+                hexstr = data[i+2:i+4]
                 try:
                     char = bytes.fromhex(hexstr).decode('cp1252')
                 except Exception:
                     char = ''
                 buf.append(char); i += 4; continue
             # unicode \uN?
-            mu = re.match(r'\\u(-?\d+)\??', s[i:])
+            mu = re.match(r'\\u(-?\d+)\??', data[i:])
             if mu:
                 n = int(mu.group(1))
                 if n < 0: n += 65536
@@ -50,11 +50,11 @@ def parse_rtf_runs_from_bytes(data_bytes):
                 buf.append(char)
                 i += mu.end()
                 # skip fallback char if present
-                if i < L and s[i] not in '\\{}':
+                if i < L and data[i] not in '\\{}':
                     i += 1
                 continue
             # other control words (including \cfN)
-            mcw = re.match(r'\\([a-zA-Z]+)(-?\d+)?\s?', s[i:])
+            mcw = re.match(r'\\([a-zA-Z]+)(-?\d+)?\s?', data[i:])
             if mcw:
                 ctrl = mcw.group(1); num = mcw.group(2)
                 if ctrl == 'cf' and num is not None:
@@ -68,8 +68,8 @@ def parse_rtf_runs_from_bytes(data_bytes):
                     buf.append('\t')
                 i += mcw.end(); continue
             # escaped brace or backslash
-            if i+1 < L and s[i+1] in '{}\\':
-                buf.append(s[i+1]); i += 2; continue
+            if i+1 < L and data[i+1] in '{}\\':
+                buf.append(data[i+1]); i += 2; continue
             i += 1; continue
         buf.append(ch); i += 1
     if buf:
@@ -140,8 +140,8 @@ def build_metadata_and_sample_spans_from_runs(runs):
 def rtf_to_jsonl(infile, outfile, start_id=1):
     with open(infile, 'rb') as f:
         raw_data = f.read()
-    data = process_rtf(raw_data)
-    runs, colors = parse_rtf_runs_from_bytes(data)
+    data = process_rtf(raw_data.decode('cp1252'))
+    runs, colors = parse_rtf_runs(data)
     metadata, spans, plain = build_metadata_and_sample_spans_from_runs(runs)
 
     # map runs -> character positions
@@ -195,105 +195,129 @@ def process_rtf(rtf_content: str) -> str:
     """
     Process RTF content by removing square bracket contents and squeezing newlines.
     """
-    # rtf_no_brackets = process_rtf_remove_square_bracket_contents(rtf_content)
-    # rtf_squeezed = process_rtf_squeeze_newlines(rtf_no_brackets)
-    rtf_squeezed = rtf_content
+    rtf_no_brackets = process_rtf_remove_square_bracket_contents(rtf_content)
+    rtf_squeezed = process_rtf_squeeze_newlines(rtf_no_brackets)
+    # rtf_squeezed = rtf_content
+    # rtf_squeezed = process_rtf_squeeze_newlines(rtf_content)
     return rtf_squeezed
-
-import re
 
 _RE_HEX = re.compile(r"\\'[0-9A-Fa-f]{2}")
 _RE_UNICODE = re.compile(r'\\u-?\d+\??')
-_RE_ESCAPED_CHAR = re.compile(r"\\[{}\\]")
-_RE_CTRL = re.compile(r'\\[a-zA-Z]+-?\d*\s?')  # catches control words like \cf5, \par, \b0
+_RE_ESCAPED_CHAR = re.compile(r"\\[{}\\~_\-:.]")
+_RE_CTRL = re.compile(r'\\([a-zA-Z]+-?\d*)\s?')  # catches control words like \cf5, \par, \b0
+
+def find_matching_bracket(s: str, start: int) -> int:
+    """Return index of the matching ']' for a '[' at start-1, or -1 if none found.
+       Skips over RTF tokens so that escapes/controlwords don't confuse bracket matching."""
+    i = start
+    L = len(s)
+    depth = 1
+    while i < L:
+        m = _RE_HEX.match(s, i)
+        if m:
+            i += len(m.group(0)); continue
+        m = _RE_UNICODE.match(s, i)
+        if m:
+            i += len(m.group(0)); continue
+        m = _RE_ESCAPED_CHAR.match(s, i)
+        if m:
+            i += len(m.group(0)); continue
+        m = _RE_CTRL.match(s, i)
+        if m:
+            i += len(m.group(0)); continue
+
+        ch = s[i]
+        if ch == '[':
+            depth += 1; i += 1; continue
+        if ch == ']':
+            depth -= 1
+            if depth == 0:
+                return i
+            i += 1; continue
+        i += 1
+    return -1
 
 def process_rtf_remove_square_bracket_contents(rtf: str) -> str:
     """
     Remove visible characters between '[' and ']' in an RTF string,
     preserving RTF control words and braces. Supports nested brackets.
-
-    - Visible tokens removed include: plain text, escaped chars (\\{ \\} \\\\),
-      hex escapes (\\'hh), unicode escapes (\\uNNN?).
-    - Control words (e.g. \\cf5, \\par, \\b) and braces { } are preserved.
-    - Nested brackets are supported.
+    If an opening '[' has no matching ']', remove only that '['.
     """
     rtf = rtf.replace("\r\n", "\n").replace("\r", "\n")
     out = []
     i = 0
     L = len(rtf)
-    bracket_depth = 0
 
     while i < L:
-        # handle hex-escaped char: \'hh  (visible)
+        # outside bracket: recognize tokens and append them
         m = _RE_HEX.match(rtf, i)
         if m:
-            token = m.group(0)
-            if bracket_depth == 0:
-                out.append(token)
-            i += len(token)
-            continue
+            out.append(m.group(0)); i += len(m.group(0)); continue
 
-        # unicode escape: \uNNN?
         m = _RE_UNICODE.match(rtf, i)
         if m:
-            token = m.group(0)
-            if bracket_depth == 0:
-                out.append(token)
-            i += len(token)
-            continue
+            out.append(m.group(0)); i += len(m.group(0)); continue
 
-        # escaped single chars: \{ \} \\
         m = _RE_ESCAPED_CHAR.match(rtf, i)
         if m:
-            token = m.group(0)
-            if bracket_depth == 0:
-                out.append(token)
-            i += len(token)
-            continue
+            out.append(m.group(0)); i += len(m.group(0)); continue
 
-        # control words (formatting) - preserve regardless of bracket depth
         m = _RE_CTRL.match(rtf, i)
         if m:
-            token = m.group(0)
-            out.append(token)
-            i += len(token)
-            continue
+            out.append(m.group(0)); i += len(m.group(0)); continue
 
         ch = rtf[i]
 
         # braces are structural; keep them
         if ch == '{' or ch == '}':
-            out.append(ch)
-            i += 1
-            continue
+            out.append(ch); i += 1; continue
 
-        # bracket markers adjust depth (support nested)
+        # '[' handling with pre-scan for a matching ']'
         if ch == '[':
-            bracket_depth += 1
-            i += 1
-            continue
-        if ch == ']':
-            if bracket_depth > 0:
-                bracket_depth -= 1
+            match_index = find_matching_bracket(rtf, i + 1)
+            if match_index == -1:
+                # unmatched '[' -> remove only that bracket char
+                # also remove preceding '-' if it was already output
+                if out and out[-1] == '-':
+                    out.pop()
                 i += 1
                 continue
             else:
-                # stray ']' (no opening) - treat as visible
-                out.append(']')
-                i += 1
+                # matched -> parse the inside and preserve only control words and braces
+                j = i + 1
+                while j < match_index:
+                    m = _RE_HEX.match(rtf, j)
+                    if m:
+                        j += len(m.group(0)); continue
+                    m = _RE_UNICODE.match(rtf, j)
+                    if m:
+                        j += len(m.group(0)); continue
+                    m = _RE_ESCAPED_CHAR.match(rtf, j)
+                    if m:
+                        j += len(m.group(0)); continue
+                    m = _RE_CTRL.match(rtf, j)
+                    if m:
+                        token = m.group(0)
+                        # inside bracket: drop a single trailing space (delimiter) to avoid leftover visible space
+                        if token.endswith(' '):
+                            token = token[:-1]
+                        out.append(token)
+                        j += len(m.group(0))
+                        continue
+                    ch2 = rtf[j]
+                    if ch2 == '{' or ch2 == '}':
+                        out.append(ch2); j += 1; continue
+                    # drop newline and all other visible chars inside brackets
+                    j += 1
+                i = match_index + 1
                 continue
 
-        # newline visible chars - drop if inside brackets
-        if ch == '\n':
-            if bracket_depth == 0:
-                out.append('\n')
-            i += 1
-            continue
+        # stray ']' (no opening)
+        if ch == ']':
+            out.append(']'); i += 1; continue
 
-        # any other visible character
-        if bracket_depth == 0:
-            out.append(ch)
-        # otherwise skip characters inside brackets
+        # newline and other visible characters outside brackets -> keep
+        out.append(ch)
         i += 1
 
     return ''.join(out)
@@ -434,10 +458,11 @@ def rtf_dir_to_jsonl_dir(input_dir, output_dir):
                 sample_count = sum(1 for _ in f)
             
             current_id += sample_count
-            print(f"  Created {sample_count} samples, next ID: {current_id}")
+            print(f"Created {sample_count} samples, next ID: {current_id}")
             
         except Exception as e:
             print(f"Error processing {rtf_file}: {e}")
+            print(traceback.format_exc())
             continue
 
 # Example usage:

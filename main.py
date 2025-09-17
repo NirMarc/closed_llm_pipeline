@@ -145,6 +145,7 @@ def main():
     # Save results
     try:
         approach_name = "few_shot" if use_few_shot else "simple"
+        os.makedirs("results", exist_ok=True)
         output_file = f"results/results_{approach_name}_{len(results)}_samples.jsonl"
         utils.save_results(results, output_file)
         print(f"💾 Results saved to: {output_file}")
