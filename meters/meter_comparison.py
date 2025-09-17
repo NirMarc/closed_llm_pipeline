@@ -42,13 +42,11 @@ class MeterResult:
 @dataclass
 class ComparisonResult:
     """Container for comparison results between multiple APIs."""
-    input_verse: str
-    skrutable_result: Optional[MeterResult]
-    sanskritmetres_result: Optional[MeterResult]
+    input_verse: str 
     meters_match: bool
     consensus_meter: Optional[str]
     warnings: List[str]
-    all_results: Dict[str, MeterResult]
+    results: Dict[str, MeterResult]
 
 class MeterComparison:
     """
@@ -209,11 +207,11 @@ class MeterComparison:
     # Canonical meter names (the "official" forms we want to use)
     CANONICAL_METERS = set(METER_MAPPINGS.values())
     
-    def __init__(self):
+    def __init__(self, debug=False):
         """Initialize the MeterComparison with available meter analyzers."""
         self.skrutable_analyzer = SkrutableMeter() if SKRUTABLE_AVAILABLE else None
         self.sanskritmetres_analyzer = SanskritMetresMeter() if SANSKRITMETRES_AVAILABLE else None
-        
+        self.debug = debug
         if not SKRUTABLE_AVAILABLE and not SANSKRITMETRES_AVAILABLE:
             raise ImportError("Neither SkrutableMeter nor SanskritMetresMeter is available")
     
@@ -230,7 +228,7 @@ class MeterComparison:
         Returns:
             str: Canonical meter name or 'unknown' if not recognized
         """
-        if not meter_name or meter_name in ['Unknown', 'Error', 'Not recognized as verse']:
+        if not meter_name or meter_name in ['Unknown', 'Error', 'Not recognized as verse', 'not']:
             return 'unknown'
         
         # Clean up the input
@@ -342,7 +340,7 @@ class MeterComparison:
         try:
             analysis_result = self.sanskritmetres_analyzer.analyze_verse(verse)
             meter_name = analysis_result.get('meter_name', 'Unknown')
-            success = meter_name not in ['Unknown', 'Error', '']
+            success = meter_name not in ['Unknown', 'Error', '', 'not']
             
             return MeterResult(
                 api_name="sanskritmetres",
@@ -377,11 +375,9 @@ class MeterComparison:
         sanskritmetres_result = self.analyze_with_sanskritmetres(verse)
         
         # Collect all results
-        all_results = {}
-        if skrutable_result.success:
-            all_results['skrutable'] = skrutable_result
-        if sanskritmetres_result.success:
-            all_results['sanskritmetres'] = sanskritmetres_result
+        results = {}
+        results['skrutable'] = skrutable_result
+        results['sanskritmetres'] = sanskritmetres_result
         
         # Determine if meters match
         meters_match = False
@@ -453,17 +449,16 @@ class MeterComparison:
                 warnings_list.append(f"Consensus meter '{consensus_meter}' is not in the list of common meters")
         
         # Issue warnings
-        for warning_msg in warnings_list:
-            warnings.warn(f"MeterComparison: {warning_msg}", UserWarning)
+        if self.debug:
+            for warning_msg in warnings_list:
+                warnings.warn(f"MeterComparison: {warning_msg}", UserWarning)
         
         return ComparisonResult(
             input_verse=verse,
-            skrutable_result=skrutable_result if skrutable_result.success else None,
-            sanskritmetres_result=sanskritmetres_result if sanskritmetres_result.success else None,
+            results=results,
             meters_match=meters_match,
             consensus_meter=consensus_meter,
-            warnings=warnings_list,
-            all_results=all_results
+            warnings=warnings_list
         )
     
     def batch_compare(self, verses: List[str]) -> List[ComparisonResult]:
@@ -574,11 +569,11 @@ if __name__ == "__main__":
         print(f"   📏 Consensus Meter: {result.consensus_meter}")
         print(f"   🤝 Meters Match: {result.meters_match}")
         
-        if result.skrutable_result:
-            print(f"   🔧 Skrutable: {result.skrutable_result.meter_name}")
+        if result.results.get('skrutable'):
+            print(f"   🔧 Skrutable: {result.results.get('skrutable').meter_name}")
         
-        if result.sanskritmetres_result:
-            print(f"   🌐 SanskritMetres: {result.sanskritmetres_result.meter_name}")
+        if result.results.get('sanskritmetres'):
+            print(f"   🌐 SanskritMetres: {result.results.get('sanskritmetres').meter_name}")
         
         if result.warnings:
             print("\n⚠️  Warnings:")

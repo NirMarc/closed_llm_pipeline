@@ -24,15 +24,15 @@ def test_single_verse():
         print(f"   📏 Consensus Meter: {result.consensus_meter}")
         print(f"   🤝 Meters Match: {result.meters_match}")
         
-        if result.skrutable_result:
-            print(f"   🔧 Skrutable Result: {result.skrutable_result.meter_name}")
-            print(f"      Normalized: {result.skrutable_result.normalized_name}")
+        if result.results.get('skrutable'):
+            print(f"   🔧 Skrutable Result: {result.results.get('skrutable').meter_name}")
+            print(f"      Normalized: {result.results.get('skrutable').normalized_name}")
         else:
             print("   🔧 Skrutable: Failed or unavailable")
         
-        if result.sanskritmetres_result:
-            print(f"   🌐 SanskritMetres Result: {result.sanskritmetres_result.meter_name}")
-            print(f"      Normalized: {result.sanskritmetres_result.normalized_name}")
+        if result.results.get('sanskritmetres'):
+            print(f"   🌐 SanskritMetres Result: {result.results.get('sanskritmetres').meter_name}")
+            print(f"      Normalized: {result.results.get('sanskritmetres').normalized_name}")
         else:
             print("   🌐 SanskritMetres: Failed or unavailable")
         

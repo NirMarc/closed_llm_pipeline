@@ -3,6 +3,7 @@ from langchain.prompts import ChatPromptTemplate, FewShotChatMessagePromptTempla
 import os
 import json
 import yaml
+from meters.meter_comparison import MeterComparison
 
 def get_llm(temperature=0.7, model_name="gemini-2.5-flash"):
     """Initialize LLM with specified parameters"""
@@ -136,3 +137,11 @@ def load_config(config_path="config.yaml"):
     except yaml.YAMLError as e:
         print(f"Error parsing config file: {e}")
         return {}
+    
+def get_metre_classifications(verse):
+    with MeterComparison(load_config().get('debug_samples',0) > 0) as comparator:
+        metre_detections = comparator.compare_meters(verse).results
+        simple_results = {}
+        for key in metre_detections.keys():
+            simple_results[key] = metre_detections[key].normalized_name
+        return simple_results

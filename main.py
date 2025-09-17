@@ -115,6 +115,8 @@ def main():
             # Evaluate using WindowDiff
 
             predictions = result["prediction"] if "prediction" in result else []
+            for element in predictions:
+                element.append(utils.get_metre_classifications(element[1]))
             cur_score = evaluate_verse_extraction_windowdiff(predictions=predictions, ground_truth=ground_truth, source_text=input_text, window_size=3)
             scores.append(cur_score) # Store score
             results.append({

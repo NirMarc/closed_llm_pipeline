@@ -19,7 +19,7 @@ def evaluate_verse_extraction_windowdiff(predictions, ground_truth, source_text,
         float: WindowDiff performance score (1.0 = perfect, 0.0 = worst)
 
     Example:
-        predictions = [['VERSE', 'sarvadharman parityajya mam ekam saranam vraja']]
+        predictions = [['VERSE', 'sarvadharman parityajya mam ekam saranam vraja', {'metre': 'anuṣṭubh'}]]
         ground_truth = [['VERSE', 'sarvadharman parityajya mam ekam saranam vraja']]
         source_text = "etad vai tat...sarvadharman parityajya mam ekam saranam vraja...ity etad"
 

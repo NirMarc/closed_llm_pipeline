@@ -26,11 +26,11 @@ def main():
         print(f"  Consensus Meter: {result.consensus_meter}")
         print(f"  APIs Agree: {'Yes' if result.meters_match else 'No'}")
         
-        if result.skrutable_result:
-            print(f"  Skrutable: {result.skrutable_result.meter_name}")
+        if result.results.get('skrutable'):
+            print(f"  Skrutable: {result.results.get('skrutable').meter_name}")
         
-        if result.sanskritmetres_result:
-            print(f"  SanskritMetres: {result.sanskritmetres_result.meter_name}")
+        if result.results.get('sanskritmetres'):
+            print(f"  SanskritMetres: {result.results.get('sanskritmetres').meter_name}")
         
         # Show warnings if any
         if result.warnings:
