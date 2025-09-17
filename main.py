@@ -13,6 +13,7 @@ os.environ["GLOG_minloglevel"] = "2"
 warnings.filterwarnings("ignore", category=UserWarning, module="google.*")
 
 import utils
+from utils import calculate_character_level_metrics, print_character_level_metrics
 from pathlib import Path
 
 def load_config(config_path="config.yaml"):
@@ -114,21 +115,67 @@ def main():
             # Evaluate using WindowDiff
             print(f'type of result: {type(result)}')
             predictions = result["prediction"] if "prediction" in result else []
-            cur_score = evaluate_verse_extraction_windowdiff(predictions=predictions, ground_truth=ground_truth, source_text=input_text, window_size=3)
+            # cur_score = evaluate_verse_extraction_windowdiff(predictions=predictions, ground_truth=ground_truth, source_text=input_text, window_size=3)
+
+            # results.append({
+            #     'sample_id': i+1,
+            #     'input_text': input_text,
+            #     'result': result,
+            #     'approach': 'few-shot' if use_few_shot else 'simple',
+            #     'window_diff_score': cur_score if cur_score is not None else 0.0
+            # })
+
+            # print(f"✅ Sample {i+1} processed successfully")
+            # print(f"🎯 WindowDiff Score: {cur_score:.4f}")
+            # print(f"📊 Result: {result}")
+            # print(f"📝 Ground Truth: {ground_truth}")
+
+
+
+            # === USE NEW MULTI-LABEL WINDOWDIFF ===
+            # Single call handles all labels automatically
+            overall_result = evaluate_verse_extraction_windowdiff(
+                predictions=predictions, 
+                ground_truth=ground_truth, 
+                source_text=input_text, 
+                window_size=3
+            )
+
+            # Extract scores properly
+            cur_score = overall_result['overall_score']
+            verse_score = overall_result['label_scores'].get('VERSE', None)
+            incomplete_score = overall_result['label_scores'].get('INCOMPLETE_VERSE', None)
             scores.append(cur_score) # Store score
+            # Count predictions and ground truth by label
+            verse_predictions_count = len([p for p in predictions if len(p) >= 2 and p[0] == 'VERSE'])
+            verse_ground_truth_count = len([g for g in ground_truth if len(g) >= 2 and g[0] == 'VERSE'])
+            incomplete_predictions_count = len([p for p in predictions if len(p) >= 2 and p[0] == 'INCOMPLETE_VERSE'])
+            incomplete_ground_truth_count = len([g for g in ground_truth if len(g) >= 2 and g[0] == 'INCOMPLETE_VERSE'])
+
             results.append({
                 'sample_id': i+1,
                 'input_text': input_text,
                 'result': result,
                 'approach': 'few-shot' if use_few_shot else 'simple',
-                'window_diff_score': cur_score if cur_score is not None else 0.0
+                'window_diff_score': cur_score,
+                'verse_window_diff_score': verse_score if verse_score is not None else 0.0,
+                'incomplete_verse_window_diff_score': incomplete_score if incomplete_score is not None else 0.0,
+                'windowdiff_details': overall_result,  # ADD THIS LINE - stores the character-level data
+                'verse_predictions_count': verse_predictions_count,
+                'verse_ground_truth_count': verse_ground_truth_count,
+                'incomplete_predictions_count': incomplete_predictions_count,
+                'incomplete_ground_truth_count': incomplete_ground_truth_count
             })
 
             print(f"✅ Sample {i+1} processed successfully")
-            print(f"🎯 WindowDiff Score: {cur_score:.4f}")
+            print(f"🎯 Overall WindowDiff Score: {cur_score:.4f}")
+            print(f"🎯 VERSE WindowDiff Score: {verse_score:.4f}" if verse_score is not None else "🎯 VERSE WindowDiff Score: N/A")
+            print(f"🎯 INCOMPLETE_VERSE WindowDiff Score: {incomplete_score:.4f}" if incomplete_score is not None else "🎯 INCOMPLETE_VERSE WindowDiff Score: N/A")
             print(f"📊 Result: {result}")
             print(f"📝 Ground Truth: {ground_truth}")
-            
+            print(f"📈 VERSE count - Pred: {verse_predictions_count}, GT: {verse_ground_truth_count}")
+            print(f"📈 INCOMPLETE_VERSE count - Pred: {incomplete_predictions_count}, GT: {incomplete_ground_truth_count}")
+
         except Exception as e:
             print(f"❌ Error processing sample {i+1}: {e}")
             results.append({
@@ -152,7 +199,7 @@ def main():
     except Exception as e:
         print(f"❌ Error saving results: {e}")
     
-    # Summary
+    # Summary (existing code)
     successful = len([r for r in results if 'error' not in r])   
     print("=" * 50)
     print("📈 SUMMARY")
@@ -164,6 +211,12 @@ def main():
     print(f"✅ Successful: {successful}/{len(results)}")
     print(f"❌ Failed: {len(results) - successful}/{len(results)}")
     print("=" * 50)
+
+    # ADD THIS NEW SECTION:
+    # Calculate and display character-level metrics
+    if results:
+        char_metrics = calculate_character_level_metrics(results)
+        print_character_level_metrics(char_metrics)
 
 if __name__ == "__main__":
     main()

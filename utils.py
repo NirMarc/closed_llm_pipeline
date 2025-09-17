@@ -151,3 +151,150 @@ def parse_result_to_dict(result_string: str) -> dict:
         except json.JSONDecodeError as je:
             print(f"❌ Failed to parse JSON: {je}")
             return {"prediction": [], "error": "Failed to parse JSON"}
+        
+
+def calculate_character_level_metrics(results):
+    """
+    Calculate character-level precision, recall, F1, and accuracy metrics 
+    using per-label micro-averaging across all samples.
+    
+    Args:
+        results (list): List of result dictionaries from main processing loop
+        
+    Returns:
+        dict: Comprehensive metrics per label and overall
+    """
+    from collections import defaultdict
+    
+    # Collect confusion matrix counts per label across all samples
+    label_counts = defaultdict(lambda: {'tp': 0, 'fp': 0, 'fn': 0, 'tn': 0})
+    
+    # Extract counts from each sample
+    for result in results:
+        if 'error' in result:
+            continue  # Skip failed samples
+            
+        # The WindowDiff result should be stored somewhere in the result
+        # We need to modify main.py to store the detailed results
+        windowdiff_result = result.get('windowdiff_details', {})
+        
+        if 'label_details' in windowdiff_result:
+            for label_name, details in windowdiff_result['label_details'].items():
+                label_counts[label_name]['tp'] += details.get('tp_chars', 0)
+                label_counts[label_name]['fp'] += details.get('fp_chars', 0)
+                label_counts[label_name]['fn'] += details.get('fn_chars', 0)
+                label_counts[label_name]['tn'] += details.get('tn_chars', 0)
+    
+    def safe_divide(numerator, denominator):
+        """Safe division that returns 0 if denominator is 0"""
+        return numerator / denominator if denominator > 0 else 0.0
+    
+    # Calculate metrics per label
+    metrics = {}
+    all_tp, all_fp, all_fn, all_tn = 0, 0, 0, 0
+    
+    for label_name, counts in label_counts.items():
+        tp, fp, fn, tn = counts['tp'], counts['fp'], counts['fn'], counts['tn']
+        
+        # Per-label metrics
+        precision = safe_divide(tp, tp + fp)
+        recall = safe_divide(tp, tp + fn)
+        f1 = safe_divide(2 * precision * recall, precision + recall)
+        accuracy = safe_divide(tp + tn, tp + tn + fp + fn)
+        support = tp + fn  # Total characters of this label in ground truth
+        
+        metrics[label_name] = {
+            'precision': precision,
+            'recall': recall,
+            'f1_score': f1,
+            'accuracy': accuracy,
+            'support': support,
+            'confusion_matrix': {'tp': tp, 'fp': fp, 'fn': fn, 'tn': tn}
+        }
+        
+        # Accumulate for overall metrics
+        all_tp += tp
+        all_fp += fp
+        all_fn += fn
+        all_tn += tn
+    
+    # Overall metrics (micro-averaged)
+    overall_precision = safe_divide(all_tp, all_tp + all_fp)
+    overall_recall = safe_divide(all_tp, all_tp + all_fn)
+    overall_f1 = safe_divide(2 * overall_precision * overall_recall, overall_precision + overall_recall)
+    overall_accuracy = safe_divide(all_tp + all_tn, all_tp + all_tn + all_fp + all_tn)
+    total_characters = all_tp + all_tn + all_fp + all_fn
+    
+    metrics['overall'] = {
+        'precision': overall_precision,
+        'recall': overall_recall,
+        'f1_score': overall_f1,
+        'accuracy': overall_accuracy,
+        'total_characters': total_characters,
+        'confusion_matrix': {'tp': all_tp, 'fp': all_fp, 'fn': all_fn, 'tn': all_tn}
+    }
+    
+    # Macro-averaged metrics (average across labels)
+    if len(label_counts) > 0:
+        macro_precision = sum(metrics[label]['precision'] for label in label_counts.keys()) / len(label_counts)
+        macro_recall = sum(metrics[label]['recall'] for label in label_counts.keys()) / len(label_counts)
+        macro_f1 = sum(metrics[label]['f1_score'] for label in label_counts.keys()) / len(label_counts)
+        
+        metrics['macro_avg'] = {
+            'precision': macro_precision,
+            'recall': macro_recall,
+            'f1_score': macro_f1
+        }
+    
+    return metrics
+
+def print_character_level_metrics(metrics):
+    """Pretty print the character-level metrics"""
+    
+    print("\n" + "=" * 80)
+    print("📊 CHARACTER-LEVEL PERFORMANCE METRICS")
+    print("=" * 80)
+    
+    # Per-label metrics
+    for label_name in sorted(metrics.keys()):
+        if label_name in ['overall', 'macro_avg']:
+            continue
+            
+        m = metrics[label_name]
+        print(f"\n🏷️  {label_name.upper()} METRICS:")
+        print(f"   Precision:  {m['precision']:.4f}")
+        print(f"   Recall:     {m['recall']:.4f}")
+        print(f"   F1-Score:   {m['f1_score']:.4f}")
+        print(f"   Accuracy:   {m['accuracy']:.4f}")
+        print(f"   Support:    {m['support']:,} characters")
+        
+        cm = m['confusion_matrix']
+        print(f"   Confusion Matrix: TP={cm['tp']:,}, FP={cm['fp']:,}, FN={cm['fn']:,}, TN={cm['tn']:,}")
+    
+    # Overall metrics
+    if 'overall' in metrics:
+        m = metrics['overall']
+        print(f"\n🌟 OVERALL METRICS (Micro-Averaged):")
+        print(f"   Precision:  {m['precision']:.4f}")
+        print(f"   Recall:     {m['recall']:.4f}")
+        print(f"   F1-Score:   {m['f1_score']:.4f}")
+        print(f"   Accuracy:   {m['accuracy']:.4f}")
+        print(f"   Total Characters: {m['total_characters']:,}")
+    
+    # Macro-averaged metrics
+    if 'macro_avg' in metrics:
+        m = metrics['macro_avg']
+        print(f"\n📈 MACRO-AVERAGED METRICS:")
+        print(f"   Precision:  {m['precision']:.4f}")
+        print(f"   Recall:     {m['recall']:.4f}")
+        print(f"   F1-Score:   {m['f1_score']:.4f}")
+    
+    print("\n" + "=" * 80)
+    print("💡 INTERPRETATION GUIDE:")
+    print("• Micro-avg treats each character equally (better for imbalanced datasets)")
+    print("• Macro-avg treats each label equally (shows per-class performance)")
+    print("• Support shows how many characters of each label exist in ground truth")
+    print("• Accuracy = (TP + TN) / (TP + TN + FP + FN) per character")
+    print("=" * 80)
+
+
