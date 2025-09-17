@@ -37,29 +37,13 @@ PROMPT_ZERO_SHOT =  ChatPromptTemplate.from_messages([
 ])
 
 # === FEW-SHOT PROMPT ===
-
-# Define your Sanskrit examples - FILL IN YOUR REAL EXAMPLES HERE
+# Define your Sanskrit examples with CORRECTED output format
 examples = [
     # Example 1: Text with multiple verses
     {
-        "input": "ADD_YOUR_SANSKRIT_TEXT_WITH_MIXED_VERSE_AND_PROSE_HERE",
-        "output": '["extracted_verse_1", "extracted_verse_2"]'
+        "input": "latāpratānodgrathitaiḥ sa keśair adhijyadhanvā vicacāra dāvam |\nrakṣāpadeśān munihomadhenor vanyān vineṣyann iva duṣṭasattvān\n || 8 ||\n\n\nlate\nti | latānāṃ kṛṣṇalatānāṃ vistāreṇa \nudgrathitaiḥ\n \nkeśaiḥ\n upalakṣitaḥ. itthaṃbhūte tṛtīyā iti gopālajātiḥ | adhirūḍhā jyā yasya tat | “prādibhyo dhātujasya” iti samāsaḥ | adhijyaṃ dhanuḥ yasya saḥ \nadhijyadhanvā\n, “dhanuṣaś ca” ity anaṅ  | “dhanuścāpau dhanvaśarāsanakodaṇḍa” “kālādhvanoḥ” ity am | \nmunihomadhenoḥ\n \nrakṣāpadeśād\n rakṣaṇavyājād \nvanyān\n vane bhavān \nduṣṭasattvān\n duṣṭān jantūn vyāghrādīn “dravyāsu vyavasāyeṣu sattvam astrī tu jantuṣu” \nvineṣyan\n śikṣāpayiṣyan \niva\n \ndāvaṃ\n vanaṃ \nvicacāra\n | “vane ca vanavahnau ca dāvo dava iṣyate” –iti śāśvataḥ, vane cacārety arthaḥ | “kāladeśādhvagantavyāḥ karmasaṃjñā hy akarmaṇām” iti dāvasya karmatvam || 8 ||",
+        "output": '{"prediction": [["VERSE", "latāpratānodgrathitaiḥ sa keśair adhijyadhanvā vicacāra dāvam |\nrakṣāpadeśān munihomadhenor vanyān vineṣyann iva duṣṭasattvān\n ||"], ["INCOMPLETE_VERSE", "dhanuścāpau dhanvaśarāsanakodaṇḍa"], ["INCOMPLETE_VERSE", "dravyāsu vyavasāyeṣu sattvam astrī tu jantuṣu"],["INCOMPLETE_VERSE", "kāladeśādhvagantavyāḥ karmasaṃjñā hy akarmaṇām"]]}'
     },
-    # Example 2: Text with single verse
-    {
-        "input": "ADD_ANOTHER_SANSKRIT_TEXT_EXAMPLE_HERE", 
-        "output": '["single_extracted_verse"]'
-    },
-    # Example 3: Text with no verses (pure prose)
-    {
-        "input": "ADD_PURE_PROSE_SANSKRIT_TEXT_HERE",
-        "output": '[]'
-    },
-    # Add more examples as needed - 3-5 examples usually work well
-    # {
-    #     "input": "ANOTHER_EXAMPLE",
-    #     "output": '["verse"]'
-    # }
 ]
 
 # Define how each example should be formatted
@@ -74,11 +58,11 @@ few_shot_prompt = FewShotChatMessagePromptTemplate(
     examples=examples,
 )
 
-# Create the few-shot version
+# Reuse the zero-shot prompt and add few-shot examples
 PROMPT_FEW_SHOT = ChatPromptTemplate.from_messages([
-    ("system", "The following Sanskrit text-passage may contain a mixture of verse and prose. Please extract only the verse portions, in a list format:"),
+    *PROMPT_ZERO_SHOT.messages[:-1],  # All messages except the last user message
     few_shot_prompt,
-    ("user", "{text}")
+    PROMPT_ZERO_SHOT.messages[-1]     # The original user message template
 ])
 
 # === CONFIGURATION-BASED PROMPT SELECTION ===
