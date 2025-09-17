@@ -57,7 +57,11 @@ def main():
         return
     
     # Load samples
-    json_dir = Path(os.path.join(data_dir, "1_jsonlified"))  # Ensure data_dir is a Path object for easier manipulation
+    json_dir_name = "1_jsonlified"
+    if config.get('use_post_process', False):
+        print("Using post-processed data")
+        json_dir_name = json_dir_name + "_post_processed"
+    json_dir = Path(os.path.join(data_dir, json_dir_name))  # Ensure data_dir is a Path object for easier manipulation
 
     samples = []
     try:

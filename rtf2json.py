@@ -338,7 +338,7 @@ def process_rtf_remove_square_bracket_contents(rtf: str) -> str:
     return ''.join(out)
 
 
-def rtf_dir_to_jsonl_dir(input_dir, output_dir):
+def rtf_dir_to_jsonl_dir(input_dir, output_dir, create_post_process_dir=True):
     """
     Process all RTF files in input_dir and convert them to JSONL files in output_dir.
     Maintains a running sample ID across all files.
@@ -384,6 +384,53 @@ def rtf_dir_to_jsonl_dir(input_dir, output_dir):
             print(f"Error processing {rtf_file}: {e}")
             print(traceback.format_exc())
             continue
+    # === POST-PROCESSING ===
+    if create_post_process_dir:
+        post_process_jsonl_dir(output_dir, output_dir + "_post_processed")
+
+PUNCTUATION_TO_REMOVE = ['.', ',', ';', ':', '!', '“', '”']
+
+def post_process_jsonl_dir(input_dir, output_dir):
+    def remove_punct(text):
+        """Remove all characters in PUNCTUATION_TO_REMOVE from the text."""
+        return ''.join(c for c in text if c not in PUNCTUATION_TO_REMOVE)
+    def squeeze_whitespaces(text):
+        squeeze_space = re.sub(r' {2,}', ' ', text)
+        squeeze_newline = re.sub(r'\n{3,}', '\n\n', squeeze_space)
+        return squeeze_newline.strip()
+    def process_text(text):
+        no_punct = remove_punct(text)
+        squeezed = squeeze_whitespaces(no_punct)
+        return squeezed
+
+    os.makedirs(output_dir, exist_ok=True)
+    
+    for filename in os.listdir(input_dir):
+        if not filename.endswith('.jsonl'):
+            continue
+        
+        input_path = os.path.join(input_dir, filename)
+        output_path = os.path.join(output_dir, filename)
+        
+        with open(input_path, 'r', encoding='utf-8') as fin, \
+             open(output_path, 'w', encoding='utf-8') as fout:
+            
+            for line in fin:
+                if not line.strip():
+                    continue
+                
+                json_obj = json.loads(line)
+                
+                if 'text' in json_obj:
+                    json_obj['text'] = process_text(json_obj['text'])
+
+                if 'ground_truth' in json_obj:
+                    for i, gt in enumerate(json_obj['ground_truth']):
+                        label, content = gt
+                        json_obj['ground_truth'][i][1] = process_text(content)
+                
+                fout.write(json.dumps(json_obj, ensure_ascii=False) + '\n')
+
 
 # Example usage:
 config = utils.load_config("config.yaml")
