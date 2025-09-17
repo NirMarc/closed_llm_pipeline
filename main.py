@@ -114,23 +114,7 @@ def main():
 
             # Evaluate using WindowDiff
             print(f'type of result: {type(result)}')
-            predictions = result["prediction"] if "prediction" in result else []
-            # cur_score = evaluate_verse_extraction_windowdiff(predictions=predictions, ground_truth=ground_truth, source_text=input_text, window_size=3)
-
-            # results.append({
-            #     'sample_id': i+1,
-            #     'input_text': input_text,
-            #     'result': result,
-            #     'approach': 'few-shot' if use_few_shot else 'simple',
-            #     'window_diff_score': cur_score if cur_score is not None else 0.0
-            # })
-
-            # print(f"✅ Sample {i+1} processed successfully")
-            # print(f"🎯 WindowDiff Score: {cur_score:.4f}")
-            # print(f"📊 Result: {result}")
-            # print(f"📝 Ground Truth: {ground_truth}")
-
-
+            predictions = result["prediction"] if "prediction" in result else []  
 
             # === USE NEW MULTI-LABEL WINDOWDIFF ===
             # Single call handles all labels automatically

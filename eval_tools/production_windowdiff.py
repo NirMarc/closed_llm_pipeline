@@ -301,7 +301,7 @@ def evaluate_verse_extraction_windowdiff(predictions, ground_truth, source_text,
             # No labels found in either predictions or ground truth
             overall_score = 1.0
 
-        print(f"\n=== FINAL RESULTS ===")
+        # print(f"\n=== FINAL RESULTS ===")
         print(f"Overall Score: {overall_score:.4f}")
         for label_name, score in label_scores.items():
             print(f"{label_name} Score: {score:.4f}")

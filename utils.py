@@ -14,17 +14,15 @@ def get_llm(temperature=0.7, model_name="gemini-2.5-flash"):
     )
 
 PROMPT = {
-    "system": """You are a professional linguist and philologist specializing in ancient Sanskrit. You are tasked with extracting verses from a text containing prose and/or verse:
-Your task is to analyze a given text written in Sanskrit and extract any VERSE or INCOMPLETE_VERSE it contains.
-Definitions:
-A VERSE: a short passage/stanza of poetry, typically consisting of multiple lines with a specific meter and rhyme scheme. In Sanskrit, verses often follow traditional metrical patterns such as shloka, anuṣṭubh, etc.
-An INCOMPLETE_VERSE: a passage that appears to be part of a verse (but not all of it).
+    "system": """You are a classical-Sanskrit scholar required to extract the complete and incomplete verse or verses, if any, from the following
+Sanskrit text. A Sanskrit verse (śloka) is a metrical unit of text, composed  according to strict rules of chandas (meter). Each verse is typically  divided into pādas (quarters), four quarters in most verses. An incomplete verse will have less than four pādas (quarters).
+List the extracted verses, complete or incomplete, separately in  JSON format, each verse between comma separated square  brackets, with double square brackets at the beginning and end.
 Annotation Guideline:
 - A sample might have 0, 1 or even multiple verses.
 - Think carefully about cultural and topical relevance in ancient Sanskrit.
 - If detected, write the verse exactly as it appears in the sentence, without any changes. Only answer in JSON.
 Return your output as a JSON with "prediction" key. The value is a list of lists. Each each with:
-- LABEL: "VERSE" or "INCOMPLETE_VERSE"
+- LABEL: "VERSE" or "INCOMPLETE_VERSE". LABEL must be only one of these two values.
 - SPAN: the exact text span that contains the verse (minimal required span)
 Example for an output: [["INCOMPLETE_VERSE", "bhadro mando mṛgaśceti vijñeyās trividhā gajaḥ"]]
 If no verses are found, return an empty list under the "prediction" key.
@@ -32,6 +30,26 @@ Only respond with the JSON output, do not include any additional text or explana
 """,
     "user": "Text: {text}\n"
 }
+
+# PROMPT = {
+#     "system": """You are a professional linguist and philologist specializing in ancient Sanskrit. You are tasked with extracting verses from a text containing prose and/or verse:
+# Your task is to analyze a given text written in Sanskrit and extract any VERSE or INCOMPLETE_VERSE it contains.
+# Definitions:
+# A VERSE: a short passage/stanza of poetry, typically consisting of multiple lines with a specific meter and rhyme scheme. In Sanskrit, verses often follow traditional metrical patterns such as shloka, anuṣṭubh, etc.
+# An INCOMPLETE_VERSE: a passage that appears to be part of a verse (but not all of it).
+# Annotation Guideline:
+# - A sample might have 0, 1 or even multiple verses.
+# - Think carefully about cultural and topical relevance in ancient Sanskrit.
+# - If detected, write the verse exactly as it appears in the sentence, without any changes. Only answer in JSON.
+# Return your output as a JSON with "prediction" key. The value is a list of lists. Each each with:
+# - LABEL: "VERSE" or "INCOMPLETE_VERSE"
+# - SPAN: the exact text span that contains the verse (minimal required span)
+# Example for an output: [["INCOMPLETE_VERSE", "bhadro mando mṛgaśceti vijñeyās trividhā gajaḥ"]]
+# If no verses are found, return an empty list under the "prediction" key.
+# Only respond with the JSON output, do not include any additional text or explanations.
+# """,
+#     "user": "Text: {text}\n"
+# }
 
 PROMPT_ZERO_SHOT =  ChatPromptTemplate.from_messages([
     ("system", PROMPT["system"]),
@@ -41,11 +59,22 @@ PROMPT_ZERO_SHOT =  ChatPromptTemplate.from_messages([
 # === FEW-SHOT PROMPT ===
 # Define your Sanskrit examples with CORRECTED output format
 examples = [
-    # Example 1: Text with multiple verses
+    # Example 1: 
     {
         "input": "latāpratānodgrathitaiḥ sa keśair adhijyadhanvā vicacāra dāvam |\nrakṣāpadeśān munihomadhenor vanyān vineṣyann iva duṣṭasattvān\n || 8 ||\n\n\nlate\nti | latānāṃ kṛṣṇalatānāṃ vistāreṇa \nudgrathitaiḥ\n \nkeśaiḥ\n upalakṣitaḥ. itthaṃbhūte tṛtīyā iti gopālajātiḥ | adhirūḍhā jyā yasya tat | “prādibhyo dhātujasya” iti samāsaḥ | adhijyaṃ dhanuḥ yasya saḥ \nadhijyadhanvā\n, “dhanuṣaś ca” ity anaṅ  | “dhanuścāpau dhanvaśarāsanakodaṇḍa” “kālādhvanoḥ” ity am | \nmunihomadhenoḥ\n \nrakṣāpadeśād\n rakṣaṇavyājād \nvanyān\n vane bhavān \nduṣṭasattvān\n duṣṭān jantūn vyāghrādīn “dravyāsu vyavasāyeṣu sattvam astrī tu jantuṣu” \nvineṣyan\n śikṣāpayiṣyan \niva\n \ndāvaṃ\n vanaṃ \nvicacāra\n | “vane ca vanavahnau ca dāvo dava iṣyate” –iti śāśvataḥ, vane cacārety arthaḥ | “kāladeśādhvagantavyāḥ karmasaṃjñā hy akarmaṇām” iti dāvasya karmatvam || 8 ||",
         "output": '{"prediction": [["VERSE", "latāpratānodgrathitaiḥ sa keśair adhijyadhanvā vicacāra dāvam |\nrakṣāpadeśān munihomadhenor vanyān vineṣyann iva duṣṭasattvān\n ||"], ["INCOMPLETE_VERSE", "dhanuścāpau dhanvaśarāsanakodaṇḍa"], ["INCOMPLETE_VERSE", "dravyāsu vyavasāyeṣu sattvam astrī tu jantuṣu"],["INCOMPLETE_VERSE", "kāladeśādhvagantavyāḥ karmasaṃjñā hy akarmaṇām"]]}'
     },
+    # Example 2: 
+    {
+        "input": "vratāya tenānucareṇa dhenor nyaṣedhi śeṣo 'py anuyāyivargaḥ |\nna cānyatas tasya śarīrarakṣā svavīryaguptā hi manoḥ prasūtiḥ \n|| 4 || \n\nvratāye\nti | rājñā devī na kevalaṃ nyaṣedhi\n \nkintu \ndhenor\n \nanucareṇa\n \ntena śeṣo ’pi anuyāyivargaḥ\n \nnyaṣedhi\n nagarasthāpitāpekṣayā śeṣatvam | svadeharakṣaṇārthaṃ kecit kuto na rakṣitā ity āha—yatas \ntasya anyataḥ śarīrarakṣā na\niva syur evaṃ tu punar vaivety avadhāraṇavācakāḥ- kuta ity āha— \nhi \nyasmāt\nkāraṇāt \nmanoḥ prasūtiḥ\n prasūyate iti prasūtiḥ santatiḥ \nsvavīryaguptā\n svavīryeṇaiva rakṣitā | na hi svaparanirvāhakasya parāpekṣeti bhāvaḥ || 4 ||",
+        "output": '{"prediction": [["VERSE", "vratāya tenānucareṇa dhenor nyaṣedhi śeṣo py anuyāyivargaḥ |\nna cānyatas tasya śarīrarakṣā svavīryaguptā hi manoḥ prasūtiḥ \n||"], ["INCOMPLETE_VERSE", "syur evaṃ tu punar vaivety avadhāraṇavācakāḥ"]]}'
+    },
+    # Example 3: 
+    {
+        "input": "āsvādavadbhiḥ kavalais tṛṇānāṃ kaṇḍūyanair daśanivāraṇaiś ca |\navyāhataiḥ svairagataiḥ sa tasyāḥ samrāṭ samārādhanatatparo 'bhūt\n || 5 ||\n\nāsvāde\nti | \nsa samrāṭ\n yeneṣṭaṃ rājasūyena maṇḍalasyeśvaraś ca yaḥ śāsti yaś cājñayā rājñaḥ sa samrāṭ parikīrtitaḥ mo rāji samaḥ kvau \ntasyā\n dhenoḥ sevā\nparo ’bhūt\n | kaiḥ āsvāda eṣām astīti āsvādavantaḥ taiḥ \ntṛṇānāṃ\n grāsaiḥ grāsas tu kavala kaiḥ \nkaṇḍūyanaiḥ\n kaṣaṇaiś ca \ndaṃśanivāraṇaiś ca\n | daṃśas tu vanamakṣikā na vyāhatāni svairāṇi ca tāni gatāni ca taiḥ | mandasvacchandayoḥ svairam || 5 ||",
+        "output": '{"prediction": [["VERSE", "āsvādavadbhiḥ kavalais tṛṇānāṃ kaṇḍūyanair daśanivāraṇaiś ca |\navyāhataiḥ svairagataiḥ sa tasyāḥ samrāṭ samārādhanatatparo bhūt"], ["VERSE", "yeneṣṭaṃ rājasūyena maṇḍalasyeśvaraś ca yaḥ śāsti yaś cājñayā rājñaḥ sa samrāṭ parikīrtitaḥ"], ["INCOMPLETE_VERSE", "grāsas tu kavala"], ["INCOMPLETE_VERSE", "daṃśas tu vanamakṣikā"], ["INCOMPLETE_VERSE", "mandasvacchandayoḥ svairam"]]}'
+    }
+
 ]
 
 # Define how each example should be formatted

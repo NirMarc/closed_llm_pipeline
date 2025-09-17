@@ -1,13 +1,18 @@
 # Model configuration
 temperature: 0.3
-few_shot: false
+# few_shot: false
+few_shot: true
 seed: 42
-model_name: "gemini-2.5-flash"
-max_tokens: 1000
+# model_name: "gemini-2.5-flash"
+model_name: "gemini-2.5-pro"
+# max_tokens: 1000
 
 # Data configuration  
-data_path: "1_jsonlified_raw_data/sample18,19,20,21,22,23,24,25,26,27_annotation_day2.jsonl"
+# data_path: "1_jsonlified_raw_data/sample18,19,20,21,22,23,24,25,26,27_annotation_day2.jsonl"
+# data_path: "1_jsonlified_post_processed/full_annotated_dataset.jsonl"
+# data_path: "1_jsonlified_post_processed/1_shot/1_shot_eval_annotated_dataset.jsonl"
+data_path: "1_jsonlified_post_processed/3_shot/3_shot_eval_annotated_dataset.jsonl"
 
 # Debug configuration
-debug_samples: 4  # Set to 0 or negative to use all samples, positive number to limit samples
+debug_samples: -1  # Set to 0 or negative to use all samples, positive number to limit samples
 

@@ -4,3 +4,4 @@ __pycache__/
 keys.yaml
 logs/
 results/
+1_jsonlified_post_processed/
