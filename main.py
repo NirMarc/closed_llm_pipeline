@@ -1,14 +1,13 @@
 import os
 import warnings
-import yaml
 import random
 from pathlib import Path
 import traceback
 from eval_tools.production_windowdiff import evaluate_verse_extraction_windowdiff
 import utils
+from utils import calculate_character_level_metrics, print_character_level_metrics
 from pathlib import Path
 import json
-
 
 # Suppress Google Cloud warnings  
 os.environ["GRPC_VERBOSITY"] = "ERROR"
@@ -51,6 +50,7 @@ def main():
             temperature=config.get('temperature', 0.3),
             model_name=config.get('model_name', "gemini-2.5-flash")
         )
+
         print(f"✅ LLM initialized: {config.get('model_name', 'gemini-2.5-flash')}")
     except Exception as e:
         print(f"❌ Error initializing LLM: {e}")
@@ -118,20 +118,56 @@ def main():
             for element in predictions:
                 element.append(utils.get_metre_classifications(element[1]))
             cur_score = evaluate_verse_extraction_windowdiff(predictions=predictions, ground_truth=ground_truth, source_text=input_text, window_size=3)
+
+            result_string = response.content if hasattr(response, 'content') else str(response)
+            
+            result = utils.parse_result_to_dict(result_string)  # Convert to dict
+
+            # === USE NEW MULTI-LABEL WINDOWDIFF ===
+            # Single call handles all labels automatically
+            overall_result = evaluate_verse_extraction_windowdiff(
+                predictions=predictions, 
+                ground_truth=ground_truth, 
+                source_text=input_text, 
+                window_size=3
+            )
+
+            # Extract scores properly
+            cur_score = overall_result['overall_score']
+            verse_score = overall_result['label_scores'].get('VERSE', None)
+            incomplete_score = overall_result['label_scores'].get('INCOMPLETE_VERSE', None)
+
             scores.append(cur_score) # Store score
+            # Count predictions and ground truth by label
+            verse_predictions_count = len([p for p in predictions if len(p) >= 2 and p[0] == 'VERSE'])
+            verse_ground_truth_count = len([g for g in ground_truth if len(g) >= 2 and g[0] == 'VERSE'])
+            incomplete_predictions_count = len([p for p in predictions if len(p) >= 2 and p[0] == 'INCOMPLETE_VERSE'])
+            incomplete_ground_truth_count = len([g for g in ground_truth if len(g) >= 2 and g[0] == 'INCOMPLETE_VERSE'])
+
             results.append({
                 'sample_id': i+1,
                 'input_text': input_text,
                 'result': result,
                 'approach': 'few-shot' if use_few_shot else 'simple',
-                'window_diff_score': cur_score if cur_score is not None else 0.0
+                'window_diff_score': cur_score,
+                'verse_window_diff_score': verse_score if verse_score is not None else 0.0,
+                'incomplete_verse_window_diff_score': incomplete_score if incomplete_score is not None else 0.0,
+                'windowdiff_details': overall_result,  # ADD THIS LINE - stores the character-level data
+                'verse_predictions_count': verse_predictions_count,
+                'verse_ground_truth_count': verse_ground_truth_count,
+                'incomplete_predictions_count': incomplete_predictions_count,
+                'incomplete_ground_truth_count': incomplete_ground_truth_count
             })
 
             print(f"✅ Sample {i+1} processed successfully")
-            print(f"🎯 WindowDiff Score: {cur_score:.4f}")
+            print(f"🎯 Overall WindowDiff Score: {cur_score:.4f}")
+            print(f"🎯 VERSE WindowDiff Score: {verse_score:.4f}" if verse_score is not None else "🎯 VERSE WindowDiff Score: N/A")
+            print(f"🎯 INCOMPLETE_VERSE WindowDiff Score: {incomplete_score:.4f}" if incomplete_score is not None else "🎯 INCOMPLETE_VERSE WindowDiff Score: N/A")
             print(f"📊 Result: {result}")
             print(f"📝 Ground Truth: {ground_truth}")
-            
+            print(f"📈 VERSE count - Pred: {verse_predictions_count}, GT: {verse_ground_truth_count}")
+            print(f"📈 INCOMPLETE_VERSE count - Pred: {incomplete_predictions_count}, GT: {incomplete_ground_truth_count}")
+
         except Exception as e:
             print(f"❌ Error processing sample {i+1}: {e}")
             print(traceback.format_exc())
@@ -171,6 +207,12 @@ def main():
     print(f"✅ Successful: {successful}/{len(results)}")
     print(f"❌ Failed: {len(results) - successful}/{len(results)}")
     print("=" * 50)
+
+    # ADD THIS NEW SECTION:
+    # Calculate and display character-level metrics
+    if results:
+        char_metrics = calculate_character_level_metrics(results)
+        print_character_level_metrics(char_metrics)
 
 if __name__ == "__main__":
     main()
